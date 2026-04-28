@@ -1,0 +1,1 @@
+import{L as e}from"./index-DK9dUKPO.js";const o={createOrder(r){return e.post("/orders",r)},getOrders(r={}){return e.get("/orders",{params:r})},getOrderById(r){return e.get(`/orders/${r}`)}};export{o};
