@@ -8,3 +8,12 @@
 /dataSources.local.xml
 # 基于编辑器的 HTTP 客户端请求
 /httpRequests/
+# IDE
+.idea/
+*.iml
+
+# Maven
+target/
+
+# 日志
+*.log
