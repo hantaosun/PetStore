@@ -29,8 +29,16 @@ public interface AuthService {
     /**
      * 获取当前登录用户信息
      *
-     * @param userId 当前用户ID
+     * @param accountId 当前用户ID
      * @return 用户信息
      */
-    UserInfoVO getCurrentUser(String userId);
+    UserInfoVO getCurrentUser(Integer accountId);
+
+    void sendResetToken(String username, String email);
+
+    void resetPassword(String code, String newPassword);
+
+    String sendVerifyEmail(Integer accountId);
+
+    void verifyEmail(Integer accountId, String code);
 }

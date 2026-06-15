@@ -14,14 +14,29 @@
                 :src="mainImage"
                 :alt="product.name"
                 class="main-image"
-                @error="e => e.target.src = fallbackImage"
+                @error="e => e.target.src = FALLBACK_IMAGE"
               />
               <div class="image-badge">
                 <span>{{ catMeta.emoji }} {{ catMeta.label }}</span>
               </div>
             </div>
             <!-- Thumbnail row -->
-            <div v-if="product.items?.length > 1" class="thumbnails">
+            <div v-if="allImages.length > 1" class="thumbnails">
+              <div
+                v-for="(img, idx) in allImages"
+                :key="idx"
+                class="thumbnail"
+                :class="{ active: selectedImageIdx === idx }"
+                @click="selectedImageIdx = idx"
+              >
+                <img
+                  :src="getImageUrl(img) || FALLBACK_IMAGE"
+                  alt=""
+                  @error="e => e.target.src = FALLBACK_IMAGE"
+                />
+              </div>
+            </div>
+            <div v-else-if="product.items?.length > 1" class="thumbnails">
               <div
                 v-for="(item, idx) in product.items"
                 :key="item.itemid"
@@ -29,7 +44,7 @@
                 :class="{ active: selectedItemIdx === idx }"
                 @click="selectedItemIdx = idx"
               >
-                <img :src="mainImage" :alt="item.attr1" @error="e => e.target.src = fallbackImage" />
+                <img :src="mainImage" :alt="item.attr1" @error="e => e.target.src = FALLBACK_IMAGE" />
                 <span class="thumb-label">{{ item.attr1 }}</span>
               </div>
             </div>
@@ -39,9 +54,19 @@
           <div class="info-section">
             <div class="product-tags">
               <span class="badge badge-primary">{{ catMeta.label }}</span>
-              <span v-if="selectedItem" class="badge badge-success">
-                <span class="status-dot"></span> 有货
+              <span v-if="selectedItem" class="badge" :class="selectedItem.inventory > 10 ? 'badge-success' : selectedItem.inventory > 0 ? 'badge-warning' : 'badge-danger'">
+                <span class="status-dot"></span>
+                {{ selectedItem.inventory > 10 ? '有货 (' + selectedItem.inventory + ')' : selectedItem.inventory > 0 ? '仅剩 ' + selectedItem.inventory + ' 件' : '缺货' }}
               </span>
+              <button
+                v-if="selectedItem && selectedItem.inventory === 0 && authStore.isLoggedIn"
+                class="btn btn-sm"
+                :class="stockSubscribed ? 'btn-ghost' : 'btn-warning'"
+                :disabled="stockSubscribed"
+                @click="subscribeStock"
+              >
+                {{ stockSubscribed ? '已订阅通知' : '到货通知' }}
+              </button>
             </div>
 
             <h1 class="product-title">{{ product.name }}</h1>
@@ -50,15 +75,14 @@
             <!-- Price -->
             <div class="price-section">
               <div class="current-price">
+                <span v-if="selectedItem?.discountPrice" style="text-decoration:line-through;color:var(--color-text-light);font-size:var(--font-size-lg);margin-right:8px;">¥{{ Number(selectedItem.listprice).toFixed(2) }}</span>
                 <span class="price-symbol">¥</span>
-                <span class="price-number">{{ selectedItem ? Number(selectedItem.listprice).toFixed(2) : priceRange }}</span>
+                <span class="price-number" :class="{ 'text-danger': selectedItem?.discountPrice }">{{ selectedItem?.discountPrice ? Number(selectedItem.discountPrice).toFixed(2) : (selectedItem ? Number(selectedItem.listprice).toFixed(2) : priceRange) }}</span>
               </div>
               <div v-if="selectedItem" class="cost-hint">
                 单价 ¥{{ Number(selectedItem.unitcost).toFixed(2) }}/只
               </div>
             </div>
-
-            <hr class="divider" />
 
             <!-- Item Selector -->
             <div class="selector-section">
@@ -76,8 +100,10 @@
                   :disabled="item.status !== 'P'"
                 >
                   <div class="option-attr">{{ item.attr1 || `规格 ${idx + 1}` }}</div>
-                  <div class="option-price">¥{{ Number(item.listprice).toFixed(2) }}</div>
-                  <div class="option-id">{{ item.itemid }}</div>
+                  <div class="option-price" :class="{ 'text-danger': item.discountPrice }">
+                    <span v-if="item.discountPrice" style="text-decoration:line-through;color:var(--color-text-light);font-size:10px;margin-right:4px;">¥{{ Number(item.listprice).toFixed(2) }}</span>
+                    ¥{{ item.discountPrice ? Number(item.discountPrice).toFixed(2) : Number(item.listprice).toFixed(2) }}
+                  </div>
                 </button>
               </div>
             </div>
@@ -113,6 +139,14 @@
                 @click="buyNow"
               >
                 立即购买
+              </button>
+              <button
+                v-if="authStore.isLoggedIn"
+                class="btn btn-ghost btn-lg wishlist-btn"
+                :class="{ favorited: isFavorited }"
+                @click="toggleWishlist"
+              >
+                {{ isFavorited ? '❤️' : '🤍' }}
               </button>
             </div>
 
@@ -153,6 +187,59 @@
         </section>
       </template>
 
+      <!-- Reviews Section -->
+      <section v-if="product" class="reviews-section">
+        <div class="section-header">
+          <h2 class="section-title">商品评价</h2>
+          <div v-if="reviewTotal > 0" class="review-stats">
+            <span class="review-avg">★ {{ reviewAvg.toFixed(1) }}</span>
+            <span class="review-count">({{ reviewTotal }} 条评价)</span>
+          </div>
+        </div>
+
+        <!-- Write Review -->
+        <div v-if="showReviewForm" class="review-form card">
+          <h4>发表评价</h4>
+          <div class="rating-stars">
+            <span class="rating-label">评分：</span>
+            <button v-for="i in 5" :key="i" class="star-btn" :class="{ active: newRating >= i }" @click="newRating = i">★</button>
+          </div>
+          <textarea v-model="newContent" class="form-control" rows="3" placeholder="分享您的购买体验..."></textarea>
+          <div class="review-form-footer">
+            <span class="char-count">{{ newContent.length }}/500</span>
+            <div>
+              <button class="btn btn-ghost btn-sm" @click="showReviewForm = false" style="margin-right:8px;">取消</button>
+              <button class="btn btn-primary btn-sm" :disabled="submittingReview || newRating === 0" @click="submitReview">{{ submittingReview ? '提交中...' : '提交评价' }}</button>
+            </div>
+          </div>
+        </div>
+        <button v-else-if="canReview" class="btn btn-outline-primary btn-sm" @click="showReviewForm = true">✏️ 写评价</button>
+
+        <!-- Review List -->
+        <LoadingSpinner v-if="loadingReviews" text="加载评价中..." />
+        <div v-else-if="reviews.length > 0" class="review-list">
+          <div v-for="r in reviews" :key="r.id" class="review-item">
+            <div class="review-item-header">
+              <div class="review-user-info">
+                <span class="review-avatar">
+                  <img v-if="r.avatarUrl" :src="r.avatarUrl" class="review-avatar-img" @error="e => e.target.style.display='none'" />
+                  <span v-else>{{ r.username?.charAt(0)?.toUpperCase() }}</span>
+                </span>
+                <span class="review-username">{{ r.username }}</span>
+              </div>
+              <div class="review-meta">
+                <span class="review-item-stars">
+                  <span v-for="i in 5" :key="i" :class="{ 'text-warning': i <= r.rating, 'text-light': i > r.rating }">★</span>
+                </span>
+                <span class="review-item-date">{{ formatDate(r.createdAt) }}</span>
+              </div>
+            </div>
+            <p class="review-item-content">{{ r.content }}</p>
+          </div>
+        </div>
+        <p v-else class="review-empty">暂无评价，成为第一个评价的人吧！</p>
+      </section>
+
       <EmptyState
         v-else
         icon="🔍"
@@ -174,27 +261,61 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { useCartStore } from '@/stores/cart'
 import { useAppStore } from '@/stores/app'
-import { mockApi } from '@/utils/mockData'
-import { CATEGORY_META, parseProductDesc } from '@/utils/helpers'
+import { useAuthStore } from '@/stores/auth'
+import { useHistoryStore } from '@/stores/history'
+import { productApi } from '@/api/product'
+import { reviewApi } from '@/api/review'
+import { wishlistApi } from '@/api/wishlist'
+import request from '@/api'
+import { CATEGORY_META, parseProductDesc, getImageForProduct, getImageUrl, FALLBACK_IMAGE, formatDate } from '@/utils/helpers'
 
 const route = useRoute()
 const router = useRouter()
 const cartStore = useCartStore()
 const appStore = useAppStore()
+const authStore = useAuthStore()
+const historyStore = useHistoryStore()
 
 const product = ref(null)
 const relatedProducts = ref([])
 const loading = ref(true)
 const selectedItemIdx = ref(0)
 const qty = ref(1)
-const fallbackImage = 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=500&auto=format&fit=crop'
+
+// Reviews
+const reviews = ref([])
+const loadingReviews = ref(false)
+const canReview = ref(false)
+const showReviewForm = ref(false)
+const submittingReview = ref(false)
+const newRating = ref(0)
+const newContent = ref('')
+const reviewTotal = ref(0)
+const reviewAvg = ref(0)
+const isFavorited = ref(false)
+const stockSubscribed = ref(false)
+const selectedImageIdx = ref(0)
+
+const allImages = computed(() => {
+  if (!product.value) return []
+  const imgs = product.value.images || []
+  if (imgs.length > 0) return imgs
+  const single = getImageForProduct(product.value)
+  return single ? [single] : []
+})
 
 const catMeta = computed(() => {
   if (!product.value) return {}
   return CATEGORY_META[product.value.category] || { label: product.value.category, emoji: '🐾' }
 })
 
-const mainImage = computed(() => product.value?.image || fallbackImage)
+const mainImage = computed(() => {
+  if (allImages.value.length > 0) {
+    const idx = Math.min(selectedImageIdx.value, allImages.value.length - 1)
+    return getImageUrl(allImages.value[idx]) || getImageForProduct(product.value)
+  }
+  return getImageForProduct(product.value)
+})
 
 const selectedItem = computed(() => product.value?.items?.[selectedItemIdx.value] || null)
 
@@ -218,6 +339,10 @@ const breadcrumbs = computed(() => {
 
 const addToCart = () => {
   if (!selectedItem.value) return
+  if (!authStore.isLoggedIn) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
   cartStore.addItem({
     itemid: selectedItem.value.itemid,
     productid: product.value.productid,
@@ -240,20 +365,140 @@ const loadProduct = async () => {
   loading.value = true
   selectedItemIdx.value = 0
   qty.value = 1
+  reviews.value = []
+  showReviewForm.value = false
+  newRating.value = 0
+  newContent.value = ''
   try {
     const productid = route.params.productid
-    const res = await mockApi.getProductById(productid)
-    product.value = res?.data || null
+    const res = await productApi.getById(productid)
+    product.value = res.data?.data || null
+
+    // Track in history
+    if (product.value) {
+      historyStore.addProduct(product.value)
+    }
 
     // Load related products
     if (product.value) {
-      const catRes = await mockApi.getProductsByCategory(product.value.category)
-      relatedProducts.value = (catRes.data.content || [])
+      const catRes = await productApi.getByCategory(product.value.category, { size: 50 })
+      const page = catRes.data.data || { content: [] }
+      relatedProducts.value = (page.content || [])
         .filter(p => p.productid !== productid)
         .slice(0, 4)
+
+      // Load reviews
+      loadReviews(productid)
+
+      // Check if user can review
+      if (authStore.isLoggedIn) {
+        checkCanReview(productid)
+        checkFavorited(productid)
+        checkStockSubscription(productid)
+      }
     }
   } finally {
     loading.value = false
+  }
+}
+
+const loadReviews = async (productid) => {
+  loadingReviews.value = true
+  try {
+    const res = await reviewApi.getProductReviews(productid, { page: 0, size: 20 })
+    const pageData = res.data.data || { content: [] }
+    reviews.value = pageData.content || []
+    if (reviews.value.length > 0 && reviews.value[0].totalReviews != null) {
+      reviewTotal.value = reviews.value[0].totalReviews
+      reviewAvg.value = Number(reviews.value[0].avgRating) || 0
+    }
+  } catch {
+    reviews.value = []
+  } finally {
+    loadingReviews.value = false
+  }
+}
+
+const checkCanReview = async (productid) => {
+  try {
+    const res = await reviewApi.checkCanReview(productid)
+    canReview.value = res.data?.data?.canReview || false
+  } catch {
+    canReview.value = false
+  }
+}
+
+const checkStockSubscription = async (productid) => {
+  // Check if any item is subscribed
+  try {
+    const items = product.value?.items || []
+    for (const item of items) {
+      if (item.inventory === 0) {
+        const res = await request.get(`/notifications/stock/check/${item.itemid}`)
+        if (res.data?.data?.subscribed) {
+          stockSubscribed.value = true
+          return
+        }
+      }
+    }
+  } catch { /* ignore */ }
+}
+
+const checkFavorited = async (productid) => {
+  try {
+    const res = await wishlistApi.check(productid)
+    isFavorited.value = res.data?.data?.favorited || false
+  } catch {
+    isFavorited.value = false
+  }
+}
+
+const subscribeStock = async () => {
+  if (!selectedItem.value) return
+  try {
+    await request.post(`/notifications/stock/${selectedItem.value.itemid}`)
+    stockSubscribed.value = true
+    appStore.success('已订阅到货通知，到货后将提醒您')
+  } catch (err) {
+    appStore.error(err.response?.data?.message || '订阅失败')
+  }
+}
+
+const toggleWishlist = async () => {
+  try {
+    if (isFavorited.value) {
+      await wishlistApi.remove(product.value.productid)
+      isFavorited.value = false
+      appStore.success('已取消收藏')
+    } else {
+      await wishlistApi.add(product.value.productid)
+      isFavorited.value = true
+      appStore.success('已加入心愿单')
+    }
+  } catch (err) {
+    appStore.error(err.response?.data?.message || '操作失败')
+  }
+}
+
+const submitReview = async () => {
+  if (newRating.value === 0) return
+  submittingReview.value = true
+  try {
+    await reviewApi.createReview({
+      productid: product.value.productid,
+      rating: newRating.value,
+      content: newContent.value
+    })
+    appStore.success('评价发表成功！')
+    showReviewForm.value = false
+    newRating.value = 0
+    newContent.value = ''
+    canReview.value = false
+    loadReviews(product.value.productid)
+  } catch (err) {
+    appStore.error(err.response?.data?.message || '评价发表失败')
+  } finally {
+    submittingReview.value = false
   }
 }
 
@@ -275,10 +520,7 @@ onMounted(loadProduct)
 }
 
 /* Image Section */
-.image-section {
-  position: sticky;
-  top: calc(var(--header-height) + 24px);
-}
+.image-section {}
 
 .main-image-wrap {
   position: relative;
@@ -481,6 +723,23 @@ onMounted(loadProduct)
   display: flex;
   gap: 12px;
   margin-bottom: 28px;
+  align-items: center;
+}
+
+.wishlist-btn {
+  font-size: 20px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  transition: transform var(--transition-fast);
+}
+
+.wishlist-btn:hover {
+  transform: scale(1.15);
+}
+
+.wishlist-btn.favorited {
+  border-color: #FF6B6B;
 }
 
 /* Product Meta */
@@ -523,10 +782,183 @@ onMounted(loadProduct)
     gap: 32px;
   }
 
-  .image-section { position: static; }
 }
 
 @media (max-width: 768px) {
   .action-buttons { flex-direction: column; }
+}
+
+/* Reviews */
+.reviews-section {
+  padding-top: 48px;
+  border-top: 1px solid var(--color-border);
+}
+
+.review-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-avg {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  color: var(--color-warning);
+}
+
+.review-count {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* Review Form */
+.review-form {
+  padding: 20px 24px;
+  margin-bottom: 24px;
+}
+
+.review-form h4 {
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: var(--color-dark);
+}
+
+.rating-stars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.rating-label {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  margin-right: 4px;
+}
+
+.star-btn {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: var(--color-border-dark);
+  padding: 0 2px;
+  transition: all var(--transition-fast);
+}
+
+.star-btn.active {
+  color: #F5A623;
+}
+
+.star-btn:hover {
+  transform: scale(1.2);
+  color: #F5A623;
+}
+
+.review-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.char-count {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* Review List */
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.review-item {
+  padding: 16px 20px;
+  background: var(--color-bg);
+  border-radius: var(--radius-md);
+}
+
+.review-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.review-user-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.review-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.review-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.review-username {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-dark);
+}
+
+.review-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.review-item-stars {
+  font-size: 14px;
+}
+
+.text-warning { color: #F5A623; }
+.text-light { color: var(--color-border-dark); }
+
+.review-item-date {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.review-item-content {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.review-empty {
+  text-align: center;
+  padding: 32px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.btn-outline-primary {
+  border: 1px solid var(--color-primary);
+  color: var(--color-primary);
+  background: transparent;
+}
+
+.btn-outline-primary:hover {
+  background: var(--color-primary-bg);
 }
 </style>

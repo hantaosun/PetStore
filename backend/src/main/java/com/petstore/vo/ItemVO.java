@@ -21,17 +21,18 @@ public class ItemVO {
     private String attr2;
     private String attr3;
 
+    /** 促销价格（NULL 表示无促销） */
+    private BigDecimal discountPrice;
+
     /** 当前库存数量 */
     private Integer inventory;
 
-    /**
-     * 从 Item 实体构造（库存需额外设置）
-     */
     public static ItemVO from(Item item) {
         ItemVO vo = new ItemVO();
         vo.setItemid(item.getItemid());
         vo.setProductid(item.getProductid());
         vo.setListprice(item.getListprice());
+        vo.setDiscountPrice(item.getDiscountPrice());
         vo.setUnitcost(item.getUnitcost());
         vo.setSupplier(item.getSupplier());
         vo.setStatus(item.getStatus());

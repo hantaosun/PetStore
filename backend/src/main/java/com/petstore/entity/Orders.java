@@ -20,8 +20,8 @@ public class Orders {
     @TableId
     private Integer orderid;
 
-    /** 下单用户ID（外键 → account.userid） */
-    private String userid;
+    /** 下单用户ID（外键 → account.id） */
+    private Integer accountId;
 
     /** 下单日期 */
     private LocalDate orderdate;

@@ -15,7 +15,7 @@
             鱼类、犬类、猫咪、鸟类、爬行动物，应有尽有。
           </p>
           <div class="hero-actions">
-            <RouterLink to="/category/DOGS" class="btn btn-primary btn-lg">
+            <RouterLink :to="exploreLink" class="btn btn-primary btn-lg">
               立即探索 →
             </RouterLink>
             <RouterLink to="/search" class="btn btn-lg hero-ghost-btn">
@@ -92,6 +92,19 @@
             :key="cat.catid"
             :category="cat"
           />
+        </div>
+      </section>
+
+      <!-- Personalized Favorites -->
+      <section v-if="showFavSection" class="section">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">💖 为你推荐</h2>
+            <p class="section-subtitle">根据您的喜好精选</p>
+          </div>
+        </div>
+        <div class="grid-4">
+          <ProductCard v-for="p in favProducts" :key="p.productid" :product="p" />
         </div>
       </section>
 
@@ -199,6 +212,20 @@
         </div>
       </section>
 
+      <!-- Recently Viewed -->
+      <section v-if="recentProducts.length > 0" class="section">
+        <div class="section-header">
+          <h2 class="section-title">👀 最近浏览</h2>
+        </div>
+        <div class="grid-4">
+          <ProductCard
+            v-for="product in recentProducts"
+            :key="product.productid"
+            :product="product"
+          />
+        </div>
+      </section>
+
       <!-- Trust Badges -->
       <section class="trust-section">
         <div class="trust-grid">
@@ -233,41 +260,57 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import CategoryCard from '@/components/common/CategoryCard.vue'
 import ProductCard from '@/components/common/ProductCard.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import { mockApi, mockCategories } from '@/utils/mockData'
+import { useHistoryStore } from '@/stores/history'
+import { useAuthStore } from '@/stores/auth'
+import { categoryApi } from '@/api/category'
+import { productApi } from '@/api/product'
 import { CATEGORY_META } from '@/utils/helpers'
 
 const categories = ref([])
 const allProducts = ref([])
 const loadingCategories = ref(true)
 const loadingProducts = ref(true)
+const historyStore = useHistoryStore()
+const recentProducts = computed(() => historyStore.getRecent(4))
 
 const heroImages = [
   'https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=1600&auto=format&fit=crop',
   'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=1600&auto=format&fit=crop',
   'https://images.unsplash.com/photo-1552728089-57bdde30beb3?w=1600&auto=format&fit=crop',
 ]
+const heroCategoryMap = ['DOGS', 'CATS', 'BIRDS']
 const heroIndex = ref(0)
 let heroTimer = null
+const authStore = useAuthStore()
+const favCat = computed(() => authStore.preferences.favcategory || 'DOGS')
 
 const fishProducts = computed(() => allProducts.value.filter(p => p.category === 'FISH').slice(0, 4))
 const dogProducts = computed(() => allProducts.value.filter(p => p.category === 'DOGS').slice(0, 4))
 const otherProducts = computed(() =>
   allProducts.value.filter(p => ['CATS', 'BIRDS', 'REPTILES'].includes(p.category)).slice(0, 4)
 )
+const favProducts = computed(() =>
+  allProducts.value.filter(p => p.category === favCat.value).slice(0, 4)
+)
+const showFavSection = computed(() =>
+  authStore.isLoggedIn && authStore.preferences.mylistopt && favProducts.value.length > 0
+)
+const exploreLink = computed(() => `/category/${heroCategoryMap[heroIndex.value]}`)
 
 onMounted(async () => {
   // Load categories
   try {
-    const res = await mockApi.getCategories()
-    categories.value = res.data
+    const res = await categoryApi.getAll()
+    categories.value = res.data.data || []
   } finally {
     loadingCategories.value = false
   }
 
   // Load products
   try {
-    const res = await mockApi.getAllProducts()
-    allProducts.value = res.data.content || []
+    const res = await productApi.getList({ size: 50 })
+    const page = res.data.data || { content: [] }
+    allProducts.value = page.content || []
   } finally {
     loadingProducts.value = false
   }

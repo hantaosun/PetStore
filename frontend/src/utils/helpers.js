@@ -1,10 +1,25 @@
 /**
- * Get product image URL from SQL image path
- * SQL stores paths like "../images/fish1.jpg"
- * In production, images are served from backend at /images/<filename>
+ * Unified image URL resolution.
+ *
+ * All image paths flow through this single function, so every component
+ * sees the same image for the same product, regardless of the source format.
+ *
+ * Supported input formats:
+ *   - "/images/fish1.jpg"       (backend ProductVO.image / CartItemVO.image)
+ *   - "../images/fish1.jpg"      (SQL descn HTML <image src="...">)
+ *   - "fish1.jpg"                (bare filename)
+ *
+ * In dev mode (VITE_USE_BACKEND_IMAGES !== 'true'), filenames are mapped
+ * to Unsplash placeholders via PLACEHOLDER_IMAGES so the UI works without
+ * backend image files. In production, returns "/images/<filename>" served by
+ * the Spring Boot backend.
  */
 
-// Fallback images for development (Unsplash)
+const DEFAULT_IMAGE = 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=500&auto=format&fit=crop'
+
+export const FALLBACK_IMAGE = DEFAULT_IMAGE
+
+//没连接上后端时放的图片
 const PLACEHOLDER_IMAGES = {
   // Fish
   'fish1.jpg':  'https://images.unsplash.com/photo-1544552866-d3ed42536cfd?w=500&auto=format&fit=crop',
@@ -41,28 +56,31 @@ const PLACEHOLDER_IMAGES = {
 }
 
 /**
- * Convert SQL image path to proper URL
- * @param {string} imgPath - e.g. "../images/fish1.jpg" or "fish1.jpg"
- * @returns {string} full URL
+ * Resolve any image path to a concrete URL.
+ * Extracts the filename and returns either the backend URL or a dev placeholder.
  */
 export function getImageUrl(imgPath) {
-  if (!imgPath) return getDefaultImage()
-
-  // Extract filename from path like "../images/fish1.jpg"
+  if (!imgPath) return null
   const filename = imgPath.replace(/.*\//, '')
-
-  // If served by backend
   if (import.meta.env.VITE_USE_BACKEND_IMAGES === 'true') {
     return `/images/${filename}`
   }
-
-  // Use placeholder images in development
-  return PLACEHOLDER_IMAGES[filename] || getDefaultImage()
+  return PLACEHOLDER_IMAGES[filename] || null
 }
 
 /**
- * Parse image path from SQL descn HTML string
- * e.g. '<image src="../images/fish1.jpg">Some description'
+ * Unified product image resolver — the ONE function every component should call
+ * to get a product's image URL. Tries product.image, then parses descn, then
+ * falls back to the default image.
+ */
+export function getImageForProduct(product) {
+  if (!product) return DEFAULT_IMAGE
+  const url = getImageUrl(product.image) || parseProductImage(product.descn)
+  return url || DEFAULT_IMAGE
+}
+
+/**
+ * Parse image path from SQL descn HTML string.
  */
 export function parseProductImage(descn) {
   if (!descn) return null
@@ -71,11 +89,11 @@ export function parseProductImage(descn) {
 }
 
 /**
- * Parse description text (remove HTML image tag)
+ * Parse description text (remove HTML tags)
  */
 export function parseProductDesc(descn) {
   if (!descn) return ''
-  return descn.replace(/<image[^>]*>/gi, '').trim()
+  return descn.replace(/<[^>]+>/g, '').trim()
 }
 
 function getDefaultImage() {

@@ -32,5 +32,13 @@ export const authApi = {
    */
   getCurrentUser() {
     return request.get('/auth/me')
+  },
+
+  forgotPassword(data) {
+    return request.post('/auth/forgot-password', data)
+  },
+
+  resetPassword(data) {
+    return request.post('/auth/reset-password', data)
   }
 }

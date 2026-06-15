@@ -14,28 +14,30 @@ public interface AccountService {
     /**
      * 获取用户账户信息
      */
-    UserInfoVO getAccount(String userId);
+    UserInfoVO getAccount(Integer accountId);
 
     /**
      * 更新用户账户信息
      */
-    UserInfoVO updateAccount(String userId, UpdateAccountDTO dto);
+    UserInfoVO updateAccount(Integer accountId, UpdateAccountDTO dto);
 
     /**
      * 获取用户偏好设置
      */
-    Profile getProfile(String userId);
+    Profile getProfile(Integer accountId);
 
     /**
      * 更新用户偏好设置
      */
-    Profile updateProfile(String userId, UpdateProfileDTO dto);
+    Profile updateProfile(Integer accountId, UpdateProfileDTO dto);
 
     /**
      * 修改密码
      *
-     * @param userId 当前用户ID
-     * @param dto    修改密码请求（旧密码 + 新密码）
+     * @param accountId 当前用户ID
+     * @param dto       修改密码请求（旧密码 + 新密码）
      */
-    void changePassword(String userId, ChangePasswordDTO dto);
+    void changePassword(Integer accountId, ChangePasswordDTO dto);
+
+    void updateAvatar(Integer accountId, String avatarUrl);
 }

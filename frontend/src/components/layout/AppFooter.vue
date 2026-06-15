@@ -5,15 +5,15 @@
       <div class="footer-brand">
         <div class="footer-logo">
           <span class="footer-logo-icon">🐾</span>
-          <span class="footer-logo-name">JPetStore</span>
+          <span class="footer-logo-name">Donkey's PetStore</span>
         </div>
         <p class="footer-desc">
           您的专属宠物购物平台，提供高品质的宠物及相关产品，让您和您的宠物都能获得最好的呵护。
         </p>
         <div class="footer-socials">
-          <a href="#" class="social-btn" title="微信">💬</a>
-          <a href="#" class="social-btn" title="微博">🔗</a>
-          <a href="#" class="social-btn" title="抖音">🎵</a>
+          <a href="https://codeforces.com/" class="social-btn" title="微信">💬</a>
+          <a href="https://www.bing.com/" class="social-btn" title="微博">🔗</a>
+          <a href="https://www.douyin.com/" class="social-btn" title="抖音">🎵</a>
         </div>
       </div>
 
@@ -34,10 +34,10 @@
         <h4 class="footer-heading">帮助中心</h4>
         <ul class="footer-links">
           <li><RouterLink to="/orders" class="footer-link">查询订单</RouterLink></li>
-          <li><a href="#" class="footer-link">配送说明</a></li>
-          <li><a href="#" class="footer-link">退换货政策</a></li>
-          <li><a href="#" class="footer-link">售后服务</a></li>
-          <li><a href="#" class="footer-link">常见问题</a></li>
+          <li><RouterLink to="/info/shipping" class="footer-link">配送说明</RouterLink></li>
+          <li><RouterLink to="/info/returns" class="footer-link">退换货政策</RouterLink></li>
+          <li><RouterLink to="/info/aftermarket" class="footer-link">售后服务</RouterLink></li>
+          <li><RouterLink to="/info/faq" class="footer-link">常见问题</RouterLink></li>
         </ul>
       </div>
 
@@ -61,12 +61,12 @@
     <div class="footer-bottom">
       <div class="container footer-bottom-inner">
         <p class="copyright">
-          &copy; {{ year }} JPetStore - 专业宠物商店. 保留所有权利.
+          &copy; {{ year }} Donkey's PetStore - 专业宠物商店. 保留所有权利.
         </p>
         <div class="footer-bottom-links">
-          <a href="#" class="footer-bottom-link">隐私政策</a>
-          <a href="#" class="footer-bottom-link">服务条款</a>
-          <a href="#" class="footer-bottom-link">Cookie 设置</a>
+          <RouterLink to="/info/privacy" class="footer-bottom-link">隐私政策</RouterLink>
+          <RouterLink to="/info/terms" class="footer-bottom-link">服务条款</RouterLink>
+          <RouterLink to="/info/cookies" class="footer-bottom-link">Cookie 设置</RouterLink>
         </div>
       </div>
     </div>

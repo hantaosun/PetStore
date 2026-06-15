@@ -1,6 +1,5 @@
 package com.petstore.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.petstore.common.PageResult;
@@ -10,6 +9,7 @@ import com.petstore.entity.Item;
 import com.petstore.entity.Product;
 import com.petstore.mapper.InventoryMapper;
 import com.petstore.mapper.ItemMapper;
+import com.petstore.mapper.ProductImageMapper;
 import com.petstore.mapper.ProductMapper;
 import com.petstore.service.ProductService;
 import com.petstore.vo.ItemVO;
@@ -31,21 +31,23 @@ public class ProductServiceImpl implements ProductService {
     private final ProductMapper productMapper;
     private final ItemMapper itemMapper;
     private final InventoryMapper inventoryMapper;
+    private final ProductImageMapper productImageMapper;
 
     @Override
     public PageResult<ProductVO> getProducts(String keyword, String category, int page, int size) {
-        // 如果有关键词，走搜索；否则走分类或全量查询
-        if (StringUtils.hasText(keyword)) {
-            return searchProducts(keyword, page, size);
-        }
-        if (StringUtils.hasText(category)) {
-            return getProductsByCategory(category, page, size);
-        }
-        // 全量查询（带分页）
         Page<Product> pageParam = new Page<>(page + 1L, size);
-        Page<Product> result = productMapper.selectPage(pageParam, null);
+        IPage<Product> result;
+
+        if (StringUtils.hasText(keyword) || StringUtils.hasText(category)) {
+            result = productMapper.searchByKeywordAndCategory(pageParam,
+                    StringUtils.hasText(keyword) ? keyword : null,
+                    StringUtils.hasText(category) ? category : null);
+        } else {
+            result = productMapper.selectPage(pageParam, null);
+        }
+
         List<ProductVO> voList = result.getRecords().stream()
-                .map(p -> buildProductVO(p, false))
+                .map(p -> buildProductVO(p, true))
                 .collect(Collectors.toList());
         return new PageResult<>(voList, result.getTotal(), page, size);
     }
@@ -53,9 +55,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public PageResult<ProductVO> getProductsByCategory(String catid, int page, int size) {
         Page<Product> pageParam = new Page<>(page + 1L, size);
-        LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<Product>()
-                .eq(Product::getCategory, catid);
-        Page<Product> result = productMapper.selectPage(pageParam, wrapper);
+        IPage<Product> result = productMapper.findByCategory(pageParam, catid);
         List<ProductVO> voList = result.getRecords().stream()
                 .map(p -> buildProductVO(p, true))
                 .collect(Collectors.toList());
@@ -65,7 +65,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public PageResult<ProductVO> searchProducts(String keyword, int page, int size) {
         Page<Product> pageParam = new Page<>(page + 1L, size);
-        IPage<Product> result = productMapper.searchByKeyword(pageParam, keyword);
+        IPage<Product> result = productMapper.searchByKeywordAndCategory(pageParam, keyword, null);
         List<ProductVO> voList = result.getRecords().stream()
                 .map(p -> buildProductVO(p, true))
                 .collect(Collectors.toList());
@@ -101,16 +101,14 @@ public class ProductServiceImpl implements ProductService {
      */
     private ProductVO buildProductVO(Product product, boolean loadItems) {
         ProductVO vo = ProductVO.from(product);
+        // 加载图片列表
+        vo.setImages(productImageMapper.findImageUrlsByProductId(product.getProductid()));
         if (loadItems) {
-            List<Item> items = itemMapper.selectList(
-                    new LambdaQueryWrapper<Item>()
-                            .eq(Item::getProductid, product.getProductid())
-                            .eq(Item::getStatus, "P")
-            );
+            // 单次 JOIN 查询查出所有在售规格及库存，避免 N+1 问题
+            List<Item> items = itemMapper.findByProductIdWithInventory(product.getProductid());
             List<ItemVO> itemVOs = items.stream().map(item -> {
                 ItemVO itemVO = ItemVO.from(item);
-                Inventory inv = inventoryMapper.selectById(item.getItemid());
-                itemVO.setInventory(inv != null ? inv.getQty() : 0);
+                itemVO.setInventory(item.getInventory() != null ? item.getInventory() : 0);
                 return itemVO;
             }).collect(Collectors.toList());
             vo.setItems(itemVOs);

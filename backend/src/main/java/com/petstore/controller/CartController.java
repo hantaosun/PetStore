@@ -26,8 +26,8 @@ public class CartController {
      */
     @GetMapping
     public Result<CartVO> getCart() {
-        String userId = UserContext.get();
-        return Result.success(cartService.getCart(userId));
+        Integer accountId = UserContext.get();
+        return Result.success(cartService.getCart(accountId));
     }
 
     /**
@@ -38,8 +38,8 @@ public class CartController {
      */
     @PostMapping("/add")
     public Result<CartVO> addItem(@Valid @RequestBody CartItemDTO dto) {
-        String userId = UserContext.get();
-        return Result.success("已添加到购物车", cartService.addItem(userId, dto));
+        Integer accountId = UserContext.get();
+        return Result.success("已添加到购物车", cartService.addItem(accountId, dto));
     }
 
     /**
@@ -50,8 +50,8 @@ public class CartController {
      */
     @PutMapping("/update")
     public Result<CartVO> updateItem(@Valid @RequestBody CartItemDTO dto) {
-        String userId = UserContext.get();
-        return Result.success(cartService.updateItem(userId, dto));
+        Integer accountId = UserContext.get();
+        return Result.success(cartService.updateItem(accountId, dto));
     }
 
     /**
@@ -60,8 +60,8 @@ public class CartController {
      */
     @DeleteMapping("/remove/{itemid}")
     public Result<CartVO> removeItem(@PathVariable String itemid) {
-        String userId = UserContext.get();
-        return Result.success(cartService.removeItem(userId, itemid));
+        Integer accountId = UserContext.get();
+        return Result.success(cartService.removeItem(accountId, itemid));
     }
 
     /**
@@ -70,8 +70,8 @@ public class CartController {
      */
     @DeleteMapping("/clear")
     public Result<Void> clearCart() {
-        String userId = UserContext.get();
-        cartService.clearCart(userId);
+        Integer accountId = UserContext.get();
+        cartService.clearCart(accountId);
         return Result.success("购物车已清空", null);
     }
 }

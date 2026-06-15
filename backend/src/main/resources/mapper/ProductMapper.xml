@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.petstore.mapper.ProductMapper">
+
+    <resultMap id="BaseResultMap" type="com.petstore.entity.Product">
+        <id property="productid" column="productid"/>
+        <result property="category" column="category"/>
+        <result property="name" column="name"/>
+        <result property="descn" column="descn"/>
+    </resultMap>
+
+    <select id="searchByKeywordAndCategory" resultMap="BaseResultMap">
+        SELECT * FROM product
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (name LIKE CONCAT('%', #{keyword}, '%')
+                     OR descn LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">
+                AND category = #{category}
+            </if>
+        </where>
+    </select>
+
+    <select id="findByCategory" resultMap="BaseResultMap">
+        SELECT * FROM product
+        WHERE category = #{category}
+        ORDER BY productid
+    </select>
+
+</mapper>

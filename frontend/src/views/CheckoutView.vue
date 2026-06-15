@@ -32,6 +32,26 @@
           <div v-if="currentStep === 0" class="step-panel fade-in">
             <h2 class="step-title">📦 收货信息</h2>
 
+            <!-- Saved Addresses -->
+            <div v-if="savedAddresses.length > 0" class="address-selector mb-4">
+              <label class="form-label">选择已保存的地址</label>
+              <div class="saved-address-list">
+                <div
+                  v-for="addr in savedAddresses"
+                  :key="addr.id"
+                  class="saved-address-item"
+                  :class="{ selected: selectedAddrId === addr.id }"
+                  @click="selectAddress(addr)"
+                >
+                  <div class="saved-addr-main">
+                    <strong>{{ addr.contactName }}</strong> {{ addr.phone }}
+                    <span v-if="addr.isDefault === 1" class="badge badge-primary" style="font-size:10px;margin-left:4px">默认</span>
+                  </div>
+                  <div class="saved-addr-detail">{{ addr.addr1 }}{{ addr.addr2 ? ', ' + addr.addr2 : '' }}, {{ addr.city }}, {{ addr.state }} {{ addr.zip }}</div>
+                </div>
+              </div>
+            </div>
+
             <div class="grid-2">
               <div class="form-group">
                 <label class="form-label">收货人姓名 *</label>
@@ -222,8 +242,8 @@
             <div class="confirm-section">
               <h4>商品列表</h4>
               <div class="confirm-items">
-                <div v-for="item in cartStore.items" :key="item.itemid" class="confirm-item">
-                  <img :src="item.image || fallback" :alt="item.name" @error="e => e.target.src = fallback" />
+                <div v-for="item in checkoutItems" :key="item.itemid" class="confirm-item">
+                  <img :src="getImageUrl(item.image) || FALLBACK_IMAGE" :alt="item.name" @error="e => e.target.src = FALLBACK_IMAGE" />
                   <div class="confirm-item-info">
                     <p class="confirm-item-name">{{ item.name }}</p>
                     <p class="confirm-item-qty">× {{ item.quantity }}</p>
@@ -240,15 +260,29 @@
           <div class="summary-card card">
             <h3 class="summary-title">订单摘要</h3>
             <div class="summary-items">
-              <div v-for="item in cartStore.items" :key="item.itemid" class="summary-item-row">
+              <div v-for="item in checkoutItems" :key="item.itemid" class="summary-item-row">
                 <span class="summary-item-name">{{ item.name }} × {{ item.quantity }}</span>
                 <span>¥{{ (Number(item.listprice) * item.quantity).toFixed(2) }}</span>
               </div>
             </div>
             <hr class="divider" />
+            <!-- Coupon -->
+            <div class="coupon-row">
+              <input v-model="couponCode" class="form-control form-control-sm" placeholder="优惠码" @keyup.enter="applyCoupon" />
+              <button class="btn btn-sm btn-outline-primary" :disabled="applyingCoupon" @click="applyCoupon">{{ applyingCoupon ? '验证中' : '使用' }}</button>
+            </div>
+            <div v-if="couponError" class="text-xs text-danger mb-2">{{ couponError }}</div>
+            <div v-if="couponDiscount > 0" class="text-xs text-success mb-2">优惠码 {{ couponCode.toUpperCase() }} 已抵扣 ¥{{ couponDiscount.toFixed(2) }}</div>
+
+            <div class="summary-total-row">
+              <span>运费</span>
+              <span v-if="checkoutTotalPrice >= freeShippingThreshold" style="color:var(--color-success);font-weight:600">免运费</span>
+              <span v-else style="color:var(--color-text-muted);font-size:13px">¥10.00 (满¥{{ freeShippingThreshold }}免)</span>
+            </div>
+            <hr class="divider" />
             <div class="summary-total">
               <span>总计</span>
-              <span class="total-price">¥{{ cartStore.totalPrice.toFixed(2) }}</span>
+              <span class="total-price">¥{{ (checkoutTotalPrice - couponDiscount).toFixed(2) }}</span>
             </div>
           </div>
 
@@ -280,19 +314,78 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCartStore } from '@/stores/cart'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { orderApi } from '@/api/order'
+import { getImageUrl, FALLBACK_IMAGE } from '@/utils/helpers'
+import request from '@/api'
+import { addressApi } from '@/api/address'
 
 const router = useRouter()
 const cartStore = useCartStore()
 const authStore = useAuthStore()
 const appStore = useAppStore()
+const freeShippingThreshold = ref(99)
+const couponCode = ref('')
+const couponDiscount = ref(0)
+const couponError = ref('')
+const applyingCoupon = ref(false)
+const savedAddresses = ref([])
+const selectedAddrId = ref(null)
 
-const fallback = 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=200'
+request.get('/config/public').then(res => {
+  freeShippingThreshold.value = Number(res.data?.data?.freeShippingThreshold) || 99
+}).catch(() => {})
+
+const loadAddresses = async () => {
+  try {
+    const res = await addressApi.getAll()
+    savedAddresses.value = res.data?.data || []
+  } catch { savedAddresses.value = [] }
+}
+
+const selectAddress = (addr) => {
+  selectedAddrId.value = addr.id
+  form.value.shiptofirstname = addr.contactName || ''
+  form.value.shiptolastname = ''
+  form.value.shipaddr1 = addr.addr1 || ''
+  form.value.shipaddr2 = addr.addr2 || ''
+  form.value.shipcity = addr.city || ''
+  form.value.shipstate = addr.state || ''
+  form.value.shipzip = addr.zip || ''
+  form.value.shipcountry = addr.country || 'China'
+}
+
+const applyCoupon = async () => {
+  if (!couponCode.value.trim()) return
+  applyingCoupon.value = true
+  couponError.value = ''
+  try {
+    const res = await request.post('/coupons/validate', {
+      code: couponCode.value.trim(),
+      orderAmount: checkoutTotalPrice.value
+    })
+    const data = res.data.data
+    couponDiscount.value = Number(data.discount) || 0
+  } catch (err) {
+    couponError.value = err.response?.data?.message || '优惠码无效'
+    couponDiscount.value = 0
+  } finally {
+    applyingCoupon.value = false
+  }
+}
+
+const checkoutItems = computed(() => {
+  const selected = cartStore.selectedItems
+  return selected.length > 0 ? selected : cartStore.items
+})
+
+const checkoutTotalPrice = computed(() =>
+  checkoutItems.value.reduce((sum, i) => sum + Number(i.listprice) * i.quantity, 0)
+)
 
 const steps = ['收货信息', '支付信息', '确认订单']
 const currentStep = ref(0)
@@ -379,15 +472,24 @@ const submitOrder = async () => {
         billcountry: form.value.shipcountry
       }
     }
+    // Sync only selected items to server before submitting
+    await cartStore.syncLocalToServer(checkoutItems.value)
+    if (couponDiscount.value > 0 && couponCode.value) {
+      billData.couponCode = couponCode.value
+      billData.discount = couponDiscount.value
+    }
     const res = await orderApi.createOrder(billData)
-    cartStore.clearCart()
-    router.push({ name: 'order-success', params: { orderid: res.data.orderid } })
+    const responseData = res.data
+    if (responseData && responseData.code === 200) {
+      // 只删除已购买的商品，保留未选中的
+      checkoutItems.value.forEach(item => cartStore.removeItem(item.itemid))
+      router.push({ name: 'order-success', params: { orderid: responseData.data.orderid } })
+    } else {
+      appStore.error(responseData?.message || '下单失败，请重试')
+    }
   } catch (err) {
-    // Simulate success in dev mode
-    const fakeOrderId = Math.floor(Math.random() * 9000) + 1000
-    cartStore.clearCart()
-    appStore.success('订单提交成功！')
-    router.push({ name: 'order-success', params: { orderid: fakeOrderId } })
+    const msg = err.response?.data?.message || err.message || '网络错误，无法连接服务器'
+    appStore.error(msg)
   } finally {
     submitting.value = false
   }
@@ -404,6 +506,13 @@ watch(sameAsBilling, (val) => {
     form.value.billzip = form.value.shipzip
     form.value.billcountry = form.value.shipcountry
   }
+})
+
+onMounted(() => {
+  if (cartStore.items.length === 0) {
+    router.push('/cart')
+  }
+  loadAddresses()
 })
 </script>
 
@@ -689,6 +798,56 @@ watch(sameAsBilling, (val) => {
   font-size: var(--font-size-2xl);
   font-weight: 900;
   color: var(--color-primary);
+}
+
+/* Saved Addresses */
+.saved-address-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.saved-address-item {
+  padding: 12px 16px;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.saved-address-item:hover {
+  border-color: var(--color-primary);
+}
+
+.saved-address-item.selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg);
+}
+
+.saved-addr-main {
+  font-size: var(--font-size-sm);
+  color: var(--color-dark);
+  margin-bottom: 4px;
+}
+
+.saved-addr-detail {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.mb-4 { margin-bottom: 16px; }
+
+.coupon-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.coupon-row .form-control-sm {
+  flex: 1;
+  padding: 6px 10px;
+  font-size: var(--font-size-xs);
 }
 
 .nav-buttons { display: flex; flex-direction: column; gap: 10px; }

@@ -12,6 +12,8 @@ public class UpdateAccountDTO {
     @Email(message = "邮箱格式不正确")
     private String email;
 
+    private String nickname;
+
     private String firstname;
     private String lastname;
     private String phone;

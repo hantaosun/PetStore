@@ -2,7 +2,7 @@
   <div class="product-card card card-hoverable" @click="goToProduct">
     <div class="product-image-wrap">
       <img
-        :src="product.image || fallbackImage"
+        :src="productImage"
         :alt="product.name"
         class="product-image"
         loading="lazy"
@@ -18,6 +18,7 @@
         </button>
       </div>
       <div class="category-tag">{{ getCategoryMeta(product.category)?.emoji }} {{ getCategoryLabel(product.category) }}</div>
+        <span v-if="hasDiscount" class="discount-badge">促销</span>
     </div>
 
     <div class="product-info">
@@ -26,9 +27,10 @@
 
       <div class="product-footer">
         <div class="price-range">
+          <span v-if="hasDiscount" class="price-original">¥{{ minPrice }}</span>
           <span class="price-label">¥</span>
-          <span class="price-value">{{ minPrice }}</span>
-          <span v-if="maxPrice !== minPrice" class="price-max"> ~ {{ maxPrice }}</span>
+          <span class="price-value" :class="{ 'price-discount': hasDiscount }">{{ hasDiscount ? minDiscountPrice : minPrice }}</span>
+          <span v-if="maxPrice !== minPrice && !hasDiscount" class="price-max"> ~ {{ maxPrice }}</span>
         </div>
         <button class="add-to-cart-btn" @click.stop="handleAddToCart" :disabled="!hasItems">
           <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -50,7 +52,8 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCartStore } from '@/stores/cart'
 import { useAppStore } from '@/stores/app'
-import { CATEGORY_META, parseProductDesc } from '@/utils/helpers'
+import { useAuthStore } from '@/stores/auth'
+import { CATEGORY_META, parseProductDesc, getImageForProduct, FALLBACK_IMAGE } from '@/utils/helpers'
 
 const props = defineProps({
   product: { type: Object, required: true }
@@ -59,14 +62,21 @@ const props = defineProps({
 const router = useRouter()
 const cartStore = useCartStore()
 const appStore = useAppStore()
+const authStore = useAuthStore()
 
-const fallbackImage = 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=500&auto=format&fit=crop'
+const productImage = computed(() => getImageForProduct(props.product))
 
 const description = computed(() => {
   const desc = props.product.desc || parseProductDesc(props.product.descn) || ''
   return desc.length > 60 ? desc.slice(0, 60) + '...' : desc
 })
 
+const hasDiscount = computed(() => props.product.items?.some(i => i.discountPrice != null))
+const minDiscountPrice = computed(() => {
+  const items = props.product.items?.filter(i => i.discountPrice != null) || []
+  if (!items.length) return '0.00'
+  return Math.min(...items.map(i => Number(i.discountPrice))).toFixed(2)
+})
 const hasItems = computed(() => props.product.items?.length > 0)
 
 const minPrice = computed(() => {
@@ -90,6 +100,10 @@ const goToProduct = () => {
 
 const handleAddToCart = () => {
   if (!hasItems.value) return
+  if (!authStore.isLoggedIn) {
+    router.push({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
+    return
+  }
   const items = props.product.items
   const firstItem = items[0]
   cartStore.addItem({
@@ -106,7 +120,7 @@ const handleAddToCart = () => {
 }
 
 const onImgError = (e) => {
-  e.target.src = fallbackImage
+  e.target.src = FALLBACK_IMAGE
 }
 </script>
 
@@ -261,6 +275,29 @@ const onImgError = (e) => {
   box-shadow: none;
   cursor: not-allowed;
   transform: none;
+}
+
+.discount-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 3px 8px;
+  background: var(--color-danger);
+  color: #fff;
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.price-original {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-light);
+  text-decoration: line-through;
+  margin-right: 4px;
+}
+
+.price-discount {
+  color: var(--color-danger);
 }
 
 .item-count {

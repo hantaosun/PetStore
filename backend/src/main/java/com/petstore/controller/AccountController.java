@@ -10,13 +10,17 @@ import com.petstore.service.AccountService;
 import com.petstore.vo.UserInfoVO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import com.petstore.common.exception.BusinessException;
 
 /**
  * 账户控制器
  * 管理用户账户信息、偏好设置和安全信息
  * 所有接口均需要 JWT 认证
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/account")
 @RequiredArgsConstructor
@@ -30,8 +34,8 @@ public class AccountController {
      */
     @GetMapping
     public Result<UserInfoVO> getAccount() {
-        String userId = UserContext.get();
-        return Result.success(accountService.getAccount(userId));
+        Integer accountId = UserContext.get();
+        return Result.success(accountService.getAccount(accountId));
     }
 
     /**
@@ -40,8 +44,8 @@ public class AccountController {
      */
     @PutMapping
     public Result<UserInfoVO> updateAccount(@Valid @RequestBody UpdateAccountDTO dto) {
-        String userId = UserContext.get();
-        return Result.success("账户信息更新成功", accountService.updateAccount(userId, dto));
+        Integer accountId = UserContext.get();
+        return Result.success("账户信息更新成功", accountService.updateAccount(accountId, dto));
     }
 
     /**
@@ -50,8 +54,8 @@ public class AccountController {
      */
     @GetMapping("/profile")
     public Result<Profile> getProfile() {
-        String userId = UserContext.get();
-        return Result.success(accountService.getProfile(userId));
+        Integer accountId = UserContext.get();
+        return Result.success(accountService.getProfile(accountId));
     }
 
     /**
@@ -60,8 +64,8 @@ public class AccountController {
      */
     @PutMapping("/profile")
     public Result<Profile> updateProfile(@RequestBody UpdateProfileDTO dto) {
-        String userId = UserContext.get();
-        return Result.success("偏好设置更新成功", accountService.updateProfile(userId, dto));
+        Integer accountId = UserContext.get();
+        return Result.success("偏好设置更新成功", accountService.updateProfile(accountId, dto));
     }
 
     /**
@@ -70,8 +74,38 @@ public class AccountController {
      */
     @PutMapping("/password")
     public Result<Void> changePassword(@Valid @RequestBody ChangePasswordDTO dto) {
-        String userId = UserContext.get();
-        accountService.changePassword(userId, dto);
+        Integer accountId = UserContext.get();
+        accountService.changePassword(accountId, dto);
         return Result.success("密码修改成功", null);
+    }
+
+    /**
+     * 上传头像
+     * POST /api/account/avatar
+     */
+    @PostMapping("/avatar")
+    public Result<String> uploadAvatar(@RequestParam("file") MultipartFile file) {
+        Integer accountId = UserContext.get();
+        if (file.isEmpty()) {
+            throw new BusinessException(400, "请选择文件");
+        }
+        String contentType = file.getContentType();
+        if (contentType == null || !contentType.startsWith("image/")) {
+            throw new BusinessException(400, "只支持图片文件");
+        }
+        try {
+            String filename = "avatar_" + accountId + "_" + System.currentTimeMillis() + ".jpg";
+            // 保存到 static 目录下，Spring Boot 自动对外提供
+            String staticDir = System.getProperty("user.dir") + "/uploads/avatars";
+            java.io.File dir = new java.io.File(staticDir);
+            if (!dir.exists()) dir.mkdirs();
+            file.transferTo(new java.io.File(dir, filename));
+            String avatarUrl = "/api/avatar/" + filename;
+            accountService.updateAvatar(accountId, avatarUrl);
+            return Result.success("头像上传成功", avatarUrl);
+        } catch (Exception e) {
+            log.error("头像上传失败", e);
+            throw new BusinessException(500, "头像上传失败: " + e.getMessage());
+        }
     }
 }

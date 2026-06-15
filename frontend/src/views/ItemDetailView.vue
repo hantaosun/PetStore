@@ -6,12 +6,13 @@
         <Breadcrumb :items="breadcrumbs" />
         <div class="item-detail-grid">
           <div class="image-wrap">
-            <img :src="product.image" :alt="product.name" class="item-image" @error="e => e.target.src = fallback" />
+            <img :src="getImageForProduct(product)" :alt="product.name" class="item-image" @error="e => e.target.src = FALLBACK_IMAGE" />
           </div>
           <div class="item-info">
             <div class="item-tags">
               <span class="badge badge-primary">{{ product.category }}</span>
-              <span class="badge badge-success">有货</span>
+              <span v-if="item.inventory > 0" class="badge badge-success">有货 ({{ item.inventory }})</span>
+              <span v-else class="badge badge-danger">缺货</span>
             </div>
             <h1 class="item-title">{{ product.name }}</h1>
             <p class="item-subtitle">{{ item.attr1 }}</p>
@@ -66,19 +67,20 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { useCartStore } from '@/stores/cart'
 import { useAppStore } from '@/stores/app'
-import { mockItems, mockProducts } from '@/utils/mockData'
-import { CATEGORY_META, parseProductDesc } from '@/utils/helpers'
+import { useAuthStore } from '@/stores/auth'
+import { itemApi, productApi } from '@/api/product'
+import { CATEGORY_META, parseProductDesc, getImageForProduct, FALLBACK_IMAGE } from '@/utils/helpers'
 
 const route = useRoute()
 const router = useRouter()
 const cartStore = useCartStore()
 const appStore = useAppStore()
+const authStore = useAuthStore()
 
 const item = ref(null)
 const product = ref(null)
 const loading = ref(true)
 const qty = ref(1)
-const fallback = 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=500'
 
 const cleanDesc = computed(() => parseProductDesc(product.value?.descn || ''))
 const catMeta = computed(() => product.value ? CATEGORY_META[product.value.category] || {} : {})
@@ -94,6 +96,10 @@ const breadcrumbs = computed(() => {
 
 const addToCart = () => {
   if (!item.value || !product.value) return
+  if (!authStore.isLoggedIn) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
   cartStore.addItem({
     itemid: item.value.itemid,
     productid: product.value.productid,
@@ -114,12 +120,22 @@ const buyNow = () => {
 
 onMounted(async () => {
   const itemid = route.params.itemid
-  const foundItem = mockItems.find(i => i.itemid === itemid)
-  if (foundItem) {
-    item.value = foundItem
-    product.value = mockProducts.find(p => p.productid === foundItem.productid) || null
+  try {
+    const itemRes = await itemApi.getById(itemid)
+    const itemData = itemRes.data?.data
+    if (itemData) {
+      item.value = itemData
+      const prodRes = await productApi.getById(itemData.productid)
+      const prodData = prodRes.data?.data
+      if (prodData) {
+        product.value = prodData
+      }
+    }
+  } catch {
+    // item not found
+  } finally {
+    loading.value = false
   }
-  loading.value = false
 })
 </script>
 

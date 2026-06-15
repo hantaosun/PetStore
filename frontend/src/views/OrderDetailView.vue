@@ -27,10 +27,12 @@
                   v-for="(item, idx) in orderItems"
                   :key="idx"
                   class="order-item-row"
+                  :class="{ clickable: !!item.productid }"
+                  @click="item.productid && router.push({ name: 'product-detail', params: { productid: item.productid } })"
                 >
-                  <img :src="fallback" :alt="item.itemid" class="order-item-img" />
+                  <img :src="getImageUrl(item.image) || FALLBACK_IMAGE" :alt="item.itemid" class="order-item-img" />
                   <div class="order-item-info">
-                    <div class="order-item-name">{{ item.itemid }}</div>
+                    <div class="order-item-name">{{ item.name || item.itemid }}</div>
                     <div class="order-item-attr">单价 ¥{{ Number(item.unitprice).toFixed(2) }}</div>
                   </div>
                   <div class="order-item-qty">× {{ item.quantity }}</div>
@@ -114,7 +116,20 @@
 
             <!-- Action Buttons -->
             <div class="detail-actions">
+              <button
+                v-if="order.status === 'P'"
+                class="btn btn-danger btn-block"
+                :disabled="cancelling"
+                @click="handleCancel"
+              >{{ cancelling ? '取消中...' : '取消订单' }}</button>
+              <button
+                v-if="order.status === 'C' && !hasReturnRequest"
+                class="btn btn-warning btn-block"
+                @click="requestReturn"
+              >📋 申请退货</button>
+              <span v-if="hasReturnRequest" class="text-sm text-muted text-center py-2 d-block">退货申请状态：{{ returnStatus }}</span>
               <RouterLink to="/orders" class="btn btn-ghost btn-block">← 返回订单列表</RouterLink>
+              <button class="btn btn-outline-primary btn-block" @click="reBuy">🛒 再次购买</button>
               <RouterLink to="/" class="btn btn-primary btn-block">继续购物</RouterLink>
             </div>
           </div>
@@ -139,13 +154,47 @@ import { useRoute } from 'vue-router'
 import Breadcrumb from '@/components/common/Breadcrumb.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import { useRouter } from 'vue-router'
 import { orderApi } from '@/api/order'
-import { formatDate, getOrderStatusLabel } from '@/utils/helpers'
+import { useAppStore } from '@/stores/app'
+import { useCartStore } from '@/stores/cart'
+import { formatDate, getOrderStatusLabel, getImageUrl, FALLBACK_IMAGE } from '@/utils/helpers'
+import request from '@/api'
 
 const route = useRoute()
+const router = useRouter()
+const appStore = useAppStore()
+const cartStore = useCartStore()
 const order = ref(null)
 const loading = ref(true)
-const fallback = 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=80'
+const cancelling = ref(false)
+const hasReturnRequest = ref(false)
+const returnStatus = ref('')
+
+const checkReturnRequest = async (orderId) => {
+  try {
+    const res = await request.get(`/returns/check/${orderId}`)
+    const data = res.data?.data
+    hasReturnRequest.value = data?.hasReturn || false
+    if (data?.status) {
+      const map = { P: '待审核', A: '已通过', R: '已拒绝', C: '已完成' }
+      returnStatus.value = map[data.status] || data.status
+    }
+  } catch { /* ignore */ }
+}
+
+const requestReturn = async () => {
+  const reason = prompt('请输入退货原因：')
+  if (!reason) return
+  try {
+    await request.post('/returns', { orderId: parseInt(orderid.value), reason })
+    appStore.success('退货申请已提交')
+    hasReturnRequest.value = true
+    returnStatus.value = '待审核'
+  } catch (err) {
+    appStore.error(err.response?.data?.message || '申请失败')
+  }
+}
 
 const orderid = computed(() => route.params.orderid)
 
@@ -158,33 +207,48 @@ const getStatusClass = (status) => {
   return map[status] || 'status-pending'
 }
 
+const reBuy = () => {
+  if (!order.value?.items) return
+  for (const item of order.value.items) {
+    cartStore.addItem({
+      itemid: item.itemid,
+      productid: item.productid,
+      productName: item.name || item.productid,
+      name: item.name || item.itemid,
+      listprice: Number(item.listprice || item.unitprice || 0),
+      image: item.image,
+      quantity: item.quantity || 1
+    })
+  }
+  appStore.success('已加入购物车')
+  router.push('/cart')
+}
+
+const handleCancel = async () => {
+  if (!confirm('确认取消该订单？取消后库存将恢复。')) return
+  cancelling.value = true
+  try {
+    await orderApi.cancelOrder(orderid.value)
+    appStore.success('订单已取消')
+    order.value.status = 'X'
+  } catch (err) {
+    appStore.error(err.response?.data?.message || '取消失败')
+  } finally {
+    cancelling.value = false
+  }
+}
+
 onMounted(async () => {
   try {
     const res = await orderApi.getOrderById(orderid.value)
-    order.value = res.data
-  } catch {
-    // Mock order in dev
-    order.value = {
-      orderid: orderid.value,
-      orderdate: new Date().toISOString().split('T')[0],
-      totalprice: 0,
-      courier: '顺丰速运',
-      status: 'P',
-      shiptofirstname: '张',
-      shiptolastname: '三',
-      shipaddr1: '某某街道',
-      shipcity: '北京',
-      shipstate: '北京',
-      shipzip: '100000',
-      shipcountry: 'China',
-      billtofirstname: '张',
-      billtolastname: '三',
-      cardtype: 'Visa',
-      creditcard: '****4242',
-      exprdate: '12/25',
-      locale: 'zh_CN',
-      items: []
+    if (res.data && res.data.code === 200 && res.data.data) {
+        order.value = res.data.data
+    } else {
+        order.value = null
     }
+    if (order.value) checkReturnRequest(order.value.orderid)
+  } catch {
+    order.value = null
   } finally {
     loading.value = false
   }
@@ -243,6 +307,16 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 16px;
+}
+
+.order-item-row.clickable {
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  transition: background var(--transition-fast);
+}
+
+.order-item-row.clickable:hover {
+  background: var(--color-bg);
 }
 
 .order-item-img {

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.petstore.mapper.SequenceMapper">
+
+    <resultMap id="BaseResultMap" type="com.petstore.entity.Sequence">
+        <id property="name" column="name"/>
+        <result property="nextid" column="nextid"/>
+    </resultMap>
+
+    <select id="getNextId" resultType="java.lang.Integer">
+        SELECT nextid FROM sequence
+        WHERE name = #{name}
+        FOR UPDATE
+    </select>
+
+    <update id="increment">
+        UPDATE sequence SET nextid = nextid + 1
+        WHERE name = #{name}
+    </update>
+
+</mapper>

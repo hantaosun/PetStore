@@ -28,13 +28,25 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
+import { useCartStore } from '@/stores/cart'
 
 const appStore = useAppStore()
+const authStore = useAuthStore()
 const toasts = computed(() => appStore.toasts)
+
+onMounted(() => {
+  // 页面刷新后从 localStorage 恢复登录态（无需重新登录）
+  if (localStorage.getItem('petstore_token')) {
+    authStore.fetchCurrentUser()
+    // 同步服务端购物车数据到本地
+    useCartStore().syncWithServer()
+  }
+})
 
 const toastIcon = (type) => {
   const icons = { success: '✓', error: '✕', warning: '⚠', info: 'ℹ' }

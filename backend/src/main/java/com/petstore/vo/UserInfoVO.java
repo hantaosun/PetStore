@@ -9,7 +9,8 @@ import lombok.Data;
 @Data
 public class UserInfoVO {
 
-    private String userid;
+    private Integer id;
+    private String username;
     private String email;
     private String firstname;
     private String lastname;
@@ -21,6 +22,8 @@ public class UserInfoVO {
     private String zip;
     private String country;
     private String phone;
+    private String nickname;
+    private String avatarUrl;
 
     /**
      * 从 Account 实体构造
@@ -28,7 +31,8 @@ public class UserInfoVO {
     public static UserInfoVO from(Account account) {
         if (account == null) return null;
         UserInfoVO vo = new UserInfoVO();
-        vo.setUserid(account.getUserid());
+        vo.setId(account.getId());
+        vo.setUsername(account.getUsername());
         vo.setEmail(account.getEmail());
         vo.setFirstname(account.getFirstname());
         vo.setLastname(account.getLastname());
@@ -40,6 +44,8 @@ public class UserInfoVO {
         vo.setZip(account.getZip());
         vo.setCountry(account.getCountry());
         vo.setPhone(account.getPhone());
+        vo.setNickname(account.getNickname());
+        vo.setAvatarUrl(account.getAvatarUrl());
         return vo;
     }
 }

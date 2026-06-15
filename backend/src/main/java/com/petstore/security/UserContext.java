@@ -6,15 +6,15 @@ package com.petstore.security;
  */
 public class UserContext {
 
-    private static final ThreadLocal<String> USER_HOLDER = new ThreadLocal<>();
+    private static final ThreadLocal<Integer> USER_HOLDER = new ThreadLocal<>();
 
-    /** 设置当前用户（userId） */
-    public static void set(String userId) {
-        USER_HOLDER.set(userId);
+    /** 设置当前用户（accountId） */
+    public static void set(Integer accountId) {
+        USER_HOLDER.set(accountId);
     }
 
-    /** 获取当前用户（userId），未登录时返回 null */
-    public static String get() {
+    /** 获取当前用户（accountId），未登录时返回 null */
+    public static Integer get() {
         return USER_HOLDER.get();
     }
 

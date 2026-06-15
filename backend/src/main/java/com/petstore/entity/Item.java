@@ -1,5 +1,6 @@
 package com.petstore.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -48,4 +49,11 @@ public class Item {
 
     /** 规格属性5（预留） */
     private String attr5;
+
+    /** 促销价格（NULL=无促销） */
+    private BigDecimal discountPrice;
+
+    /** 当前库存数量。非数据库字段，用于 LEFT JOIN inventory 时填充，避免再查一次库存表产生 N+1 问题。 */
+    @TableField(exist = false)
+    private Integer inventory;
 }

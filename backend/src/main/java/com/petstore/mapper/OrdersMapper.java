@@ -5,7 +5,8 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.petstore.entity.Orders;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
+
+import java.time.LocalDate;
 
 /**
  * 订单 Mapper
@@ -16,6 +17,17 @@ public interface OrdersMapper extends BaseMapper<Orders> {
     /**
      * 分页查询用户订单（按下单时间倒序）
      */
-    @Select("SELECT * FROM orders WHERE userid = #{userid} ORDER BY orderdate DESC, orderid DESC")
-    IPage<Orders> findByUserid(IPage<Orders> page, @Param("userid") String userid);
+    IPage<Orders> findByAccountId(IPage<Orders> page, @Param("accountId") Integer accountId);
+
+    /**
+     * 按状态查询订单
+     */
+    IPage<Orders> findByStatus(IPage<Orders> page, @Param("status") String status);
+
+    /**
+     * 按日期范围查询订单
+     */
+    IPage<Orders> findByDateRange(IPage<Orders> page,
+                                  @Param("startDate") LocalDate startDate,
+                                  @Param("endDate") LocalDate endDate);
 }

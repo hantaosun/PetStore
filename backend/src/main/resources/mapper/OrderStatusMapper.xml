@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.petstore.mapper.OrderStatusMapper">
+
+    <resultMap id="BaseResultMap" type="com.petstore.entity.OrderStatus">
+        <id property="orderid" column="orderid"/>
+        <id property="linenum" column="linenum"/>
+        <result property="timestamp" column="timestamp"/>
+        <result property="status" column="status"/>
+    </resultMap>
+
+    <select id="findByOrderid" resultMap="BaseResultMap">
+        SELECT * FROM orderstatus
+        WHERE orderid = #{orderid}
+        ORDER BY linenum
+    </select>
+
+    <select id="findLatestByOrderid" resultMap="BaseResultMap">
+        SELECT * FROM orderstatus
+        WHERE orderid = #{orderid}
+        ORDER BY linenum DESC
+        LIMIT 1
+    </select>
+
+    <insert id="insertStatus">
+        INSERT INTO orderstatus (orderid, linenum, timestamp, status)
+        VALUES (#{orderid}, #{linenum}, #{timestamp}, #{status})
+    </insert>
+
+    <update id="updateStatus">
+        UPDATE orderstatus SET status = #{status}, timestamp = #{timestamp}
+        WHERE orderid = #{orderid} AND linenum = #{linenum}
+    </update>
+
+</mapper>

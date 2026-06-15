@@ -31,5 +31,9 @@ export const orderApi = {
    */
   getOrderById(orderid) {
     return request.get(`/orders/${orderid}`)
+  },
+
+  cancelOrder(orderid) {
+    return request.put(`/orders/${orderid}/cancel`)
   }
 }

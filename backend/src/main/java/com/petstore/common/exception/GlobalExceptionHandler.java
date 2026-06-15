@@ -5,6 +5,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -14,8 +15,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.stream.Collectors;
 
 /**
- * 全局异常处理器
- * 统一处理控制器层抛出的异常，返回标准 Result 格式
+ * 全局异常处理器。
+ * 异常分类策略：
+ * - BusinessException → 按业务 code 返回对应 HTTP 状态码（400/401/403/404/500）
+ * - @Valid 校验失败 → 400 + 字段级错误信息
+ * - 未预期异常（兜底）→ 500，不暴露内部堆栈给客户端
  */
 @Slf4j
 @RestControllerAdvice
@@ -25,9 +29,11 @@ public class GlobalExceptionHandler {
      * 处理业务逻辑异常
      */
     @ExceptionHandler(BusinessException.class)
-    public Result<Void> handleBusinessException(BusinessException e) {
+    public ResponseEntity<Result<Void>> handleBusinessException(BusinessException e) {
         log.warn("业务异常: code={}, message={}", e.getCode(), e.getMessage());
-        return Result.error(e.getCode(), e.getMessage());
+        HttpStatus status = HttpStatus.resolve(e.getCode());
+        if (status == null) status = HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status).body(Result.error(e.getCode(), e.getMessage()));
     }
 
     /**

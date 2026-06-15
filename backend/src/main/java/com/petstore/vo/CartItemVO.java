@@ -31,4 +31,7 @@ public class CartItemVO {
 
     /** 购买数量 */
     private Integer quantity;
+
+    /** 商品图片URL */
+    private String image;
 }

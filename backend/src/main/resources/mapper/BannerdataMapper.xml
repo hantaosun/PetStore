@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.petstore.mapper.BannerdataMapper">
+
+    <resultMap id="BaseResultMap" type="com.petstore.entity.Bannerdata">
+        <id property="favcategory" column="favcategory"/>
+        <result property="bannername" column="bannername"/>
+    </resultMap>
+
+    <select id="findByFavCategories" resultMap="BaseResultMap">
+        SELECT * FROM bannerdata
+        <where>
+            <if test="categories != null and categories.size() > 0">
+                favcategory IN
+                <foreach collection="categories" item="cat" open="(" separator="," close=")">
+                    #{cat}
+                </foreach>
+            </if>
+        </where>
+        ORDER BY favcategory
+    </select>
+
+</mapper>

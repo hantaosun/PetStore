@@ -59,4 +59,10 @@ public class OrderCreateDTO {
     private String cardtype;
 
     private String locale = "zh_CN";
+
+    /** 优惠码（可选） */
+    private String couponCode;
+
+    /** 折扣金额（前端计算，后端校验） */
+    private Double discount;
 }

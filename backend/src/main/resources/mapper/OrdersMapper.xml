@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.petstore.mapper.OrdersMapper">
+
+    <resultMap id="BaseResultMap" type="com.petstore.entity.Orders">
+        <id property="orderid" column="orderid"/>
+        <result property="accountId" column="account_id"/>
+        <result property="orderdate" column="orderdate"/>
+        <result property="shipaddr1" column="shipaddr1"/>
+        <result property="shipaddr2" column="shipaddr2"/>
+        <result property="shipcity" column="shipcity"/>
+        <result property="shipstate" column="shipstate"/>
+        <result property="shipzip" column="shipzip"/>
+        <result property="shipcountry" column="shipcountry"/>
+        <result property="shiptofirstname" column="shiptofirstname"/>
+        <result property="shiptolastname" column="shiptolastname"/>
+        <result property="billaddr1" column="billaddr1"/>
+        <result property="billaddr2" column="billaddr2"/>
+        <result property="billcity" column="billcity"/>
+        <result property="billstate" column="billstate"/>
+        <result property="billzip" column="billzip"/>
+        <result property="billcountry" column="billcountry"/>
+        <result property="billtofirstname" column="billtofirstname"/>
+        <result property="billtolastname" column="billtolastname"/>
+        <result property="courier" column="courier"/>
+        <result property="totalprice" column="totalprice"/>
+        <result property="creditcard" column="creditcard"/>
+        <result property="exprdate" column="exprdate"/>
+        <result property="cardtype" column="cardtype"/>
+        <result property="locale" column="locale"/>
+    </resultMap>
+
+    <select id="findByAccountId" resultMap="BaseResultMap">
+        SELECT * FROM orders
+        WHERE account_id = #{accountId}
+        ORDER BY orderdate DESC, orderid DESC
+    </select>
+
+    <select id="findByStatus" resultMap="BaseResultMap">
+        SELECT o.* FROM orders o
+        JOIN orderstatus os ON o.orderid = os.orderid
+        WHERE os.status = #{status}
+          AND os.linenum = (SELECT MAX(linenum) FROM orderstatus WHERE orderid = o.orderid)
+        ORDER BY o.orderdate DESC
+    </select>
+
+    <select id="findByDateRange" resultMap="BaseResultMap">
+        SELECT * FROM orders
+        WHERE orderdate BETWEEN #{startDate} AND #{endDate}
+        ORDER BY orderdate DESC, orderid DESC
+    </select>
+
+</mapper>

@@ -5,7 +5,7 @@
       <RouterLink to="/" class="logo">
         <div class="logo-icon">🐾</div>
         <div class="logo-text">
-          <span class="logo-name">JPetStore</span>
+          <span class="logo-name">Donkey's PetStore</span>
           <span class="logo-tagline">专业宠物商店</span>
         </div>
       </RouterLink>
@@ -68,7 +68,10 @@
         <!-- User menu -->
         <div v-if="isLoggedIn" class="nav-dropdown" @mouseenter="showUser = true" @mouseleave="showUser = false">
           <button class="nav-btn user-btn" :class="{ active: showUser }">
-            <div class="user-avatar">{{ displayName.charAt(0).toUpperCase() }}</div>
+            <div class="user-avatar">
+              <img v-if="authStore.user?.avatarUrl" :src="authStore.user.avatarUrl" class="avatar-header-img" @error="e => e.target.style.display='none'" />
+              <span v-else>{{ displayName.charAt(0).toUpperCase() }}</span>
+            </div>
             <span class="nav-label">{{ displayName }}</span>
           </button>
           <Transition name="dropdown">
@@ -78,6 +81,9 @@
               </RouterLink>
               <RouterLink to="/orders" class="dropdown-item" @click="showUser = false">
                 <span>📦</span> 我的订单
+              </RouterLink>
+              <RouterLink to="/wishlist" class="dropdown-item" @click="showUser = false">
+                <span>💝</span> 我的心愿单
               </RouterLink>
               <div class="dropdown-divider"></div>
               <button class="dropdown-item logout-btn" @click="handleLogout">
@@ -362,6 +368,13 @@ onUnmounted(() => window.removeEventListener('scroll', handleScroll))
   justify-content: center;
   padding: 0 4px;
   border: 2px solid #fff;
+}
+
+.avatar-header-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
 }
 
 /* User avatar */

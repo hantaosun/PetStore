@@ -21,26 +21,26 @@ public class RegisterDTO {
     @Size(min = 6, max = 25, message = "密码长度为 6~25 位")
     private String password;
 
-    // ===== 账户信息 =====
+    // ===== 账户信息（以下均为可选项） =====
+
+    @NotBlank(message = "昵称不能为空")
+    @Size(max = 50, message = "昵称最多 50 位")
+    private String nickname;
 
     @NotBlank(message = "邮箱不能为空")
     @Email(message = "邮箱格式不正确")
     private String email;
 
-    @NotBlank(message = "名字不能为空")
     private String firstname;
 
     private String lastname;
 
-    @NotBlank(message = "手机号不能为空")
     private String phone;
 
-    @NotBlank(message = "地址不能为空")
     private String addr1;
 
     private String addr2;
 
-    @NotBlank(message = "城市不能为空")
     private String city;
 
     private String state;
@@ -55,7 +55,7 @@ public class RegisterDTO {
 
     private String favcategory;
 
-    private Integer mylistopt;
+    private Boolean mylistopt;
 
-    private Integer banneropt;
+    private Boolean banneropt;
 }

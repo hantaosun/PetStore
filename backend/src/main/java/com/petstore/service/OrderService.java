@@ -11,28 +11,26 @@ public interface OrderService {
 
     /**
      * 创建订单
-     * 流程：获取购物车 → 生成订单ID → 插入orders → 插入lineitem → 插入orderstatus → 扣减库存 → 清空购物车
-     *
-     * @param userId 当前用户ID
-     * @param dto    订单创建请求
-     * @return 新建订单的摘要信息
      */
-    OrderVO createOrder(String userId, OrderCreateDTO dto);
+    OrderVO createOrder(Integer accountId, OrderCreateDTO dto);
 
     /**
      * 分页查询当前用户的订单列表
-     *
-     * @param userId 用户ID
-     * @param page   页码（0-based）
-     * @param size   每页大小
      */
-    PageResult<OrderVO> getOrders(String userId, int page, int size);
+    PageResult<OrderVO> getOrders(Integer accountId, int page, int size);
 
     /**
      * 获取订单详情（含明细和状态历史）
-     *
-     * @param userId  用户ID（用于权限校验）
-     * @param orderid 订单ID
      */
-    OrderVO getOrderById(String userId, int orderid);
+    OrderVO getOrderById(Integer accountId, int orderid);
+
+    /**
+     * 更新订单状态（管理员功能）
+     */
+    OrderVO updateOrderStatus(int orderid, String status);
+
+    /**
+     * 取消订单（用户取消自己的P状态订单，恢复库存）
+     */
+    void cancelOrder(Integer accountId, int orderid);
 }

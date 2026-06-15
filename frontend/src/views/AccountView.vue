@@ -5,7 +5,10 @@
         <!-- Sidebar Nav -->
         <aside class="account-sidebar">
           <div class="user-card card">
-            <div class="user-avatar-lg">{{ displayName.charAt(0).toUpperCase() }}</div>
+            <div class="user-avatar-lg">
+              <img v-if="authStore.user?.avatarUrl" :src="authStore.user.avatarUrl" class="sidebar-avatar-img" @error="e => e.target.style.display='none'" />
+              <span v-else>{{ displayName.charAt(0).toUpperCase() }}</span>
+            </div>
             <div class="user-details">
               <h3 class="user-name">{{ displayName }}</h3>
               <p class="user-email">{{ user?.email }}</p>
@@ -43,7 +46,24 @@
 
             <div v-if="saveSuccess" class="alert alert-success mb-4">✅ 信息更新成功</div>
 
+            <!-- Avatar -->
+            <div class="avatar-section">
+              <div class="avatar-preview">
+                <img v-if="avatarUrl" :src="avatarUrl" class="avatar-img" @error="avatarUrl = ''" />
+                <span v-else class="avatar-placeholder">{{ authStore.displayName?.charAt(0)?.toUpperCase() }}</span>
+              </div>
+              <label class="btn btn-outline btn-sm" style="cursor:pointer">
+                {{ uploading ? '上传中...' : '更换头像' }}
+                <input type="file" accept="image/*" hidden @change="uploadAvatar" :disabled="uploading" />
+              </label>
+            </div>
+
             <div class="profile-grid">
+              <div class="form-group grid-col-2">
+                <label class="form-label">昵称</label>
+                <input v-if="editingProfile" v-model="profileForm.nickname" class="form-control" placeholder="您的昵称" />
+                <p v-else class="info-text">{{ user?.nickname || '—' }}</p>
+              </div>
               <div class="form-group">
                 <label class="form-label">名字</label>
                 <input v-if="editingProfile" v-model="profileForm.firstname" class="form-control" placeholder="名" />
@@ -191,11 +211,73 @@
             <div class="security-info">
               <div class="security-row">
                 <span>用户名</span>
-                <span class="font-semibold">{{ user?.userid }}</span>
+                <span class="font-semibold">{{ user?.username }}</span>
               </div>
               <div class="security-row">
                 <span>账户状态</span>
                 <span class="badge badge-success">正常</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Address Tab -->
+          <div v-if="activeTab === 'address'" class="tab-panel card fade-in">
+            <div class="panel-header">
+              <h2 class="panel-title">收货地址</h2>
+              <button class="btn btn-primary btn-sm" @click="showAddressForm = true" v-if="!showAddressForm">+ 添加地址</button>
+            </div>
+
+            <div v-if="showAddressForm" class="address-form mb-4">
+              <div class="grid-2">
+                <div class="form-group">
+                  <label class="form-label">收件人 *</label>
+                  <input v-model="addrForm.contactName" class="form-control" placeholder="收件人姓名" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">电话</label>
+                  <input v-model="addrForm.phone" class="form-control" placeholder="手机号" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">地址 *</label>
+                <input v-model="addrForm.addr1" class="form-control" placeholder="详细地址" />
+              </div>
+              <div class="grid-3">
+                <div class="form-group">
+                  <label class="form-label">城市 *</label>
+                  <input v-model="addrForm.city" class="form-control" placeholder="城市" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">省/州</label>
+                  <input v-model="addrForm.state" class="form-control" placeholder="省" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">邮编</label>
+                  <input v-model="addrForm.zip" class="form-control" placeholder="邮编" />
+                </div>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" v-model="addrForm.isDefaultBool" /> 设为默认地址
+              </label>
+              <div class="btn-row">
+                <button class="btn btn-primary btn-sm" :disabled="savingAddr" @click="saveAddress">{{ savingAddr ? '保存中...' : '保存' }}</button>
+                <button class="btn btn-ghost btn-sm" @click="showAddressForm = false; resetAddrForm()">取消</button>
+              </div>
+            </div>
+
+            <div v-if="addresses.length === 0" class="text-center text-muted py-4">暂无保存的地址</div>
+            <div v-else class="address-list">
+              <div v-for="addr in addresses" :key="addr.id" class="address-item">
+                <div class="addr-info">
+                  <div><strong>{{ addr.contactName }}</strong> {{ addr.phone || '' }}</div>
+                  <div class="text-muted">{{ addr.addr1 }}{{ addr.addr2 ? ', ' + addr.addr2 : '' }}</div>
+                  <div class="text-muted">{{ addr.city }}, {{ addr.state || '' }} {{ addr.zip || '' }}, {{ addr.country }}</div>
+                  <span v-if="addr.isDefault === 1" class="badge badge-primary" style="font-size:10px">默认</span>
+                </div>
+                <div class="addr-actions">
+                  <button class="btn btn-ghost btn-sm" @click="editAddress(addr)">编辑</button>
+                  <button class="btn btn-sm" style="color:var(--color-danger)" @click="deleteAddress(addr.id)">删除</button>
+                </div>
               </div>
             </div>
           </div>
@@ -206,11 +288,13 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { accountApi } from '@/api/account'
+import { addressApi } from '@/api/address'
 import { CATEGORY_META } from '@/utils/helpers'
+import request from '@/api'
 
 const authStore = useAuthStore()
 const appStore = useAppStore()
@@ -221,6 +305,26 @@ const displayName = computed(() => authStore.displayName || authStore.username)
 const activeTab = ref('profile')
 const editingProfile = ref(false)
 const saving = ref(false)
+const avatarUrl = ref(authStore.user?.avatarUrl || '')
+const uploading = ref(false)
+
+const uploadAvatar = async (e) => {
+  const file = e.target.files[0]
+  if (!file) return
+  uploading.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    const res = await request.post('/account/avatar', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
+    avatarUrl.value = res.data?.data || ''
+    authStore.updateUser({ avatarUrl: avatarUrl.value })
+    appStore.success('头像上传成功')
+  } catch (err) {
+    appStore.error(err.response?.data?.message || '上传失败')
+  } finally {
+    uploading.value = false
+  }
+}
 const saveSuccess = ref(false)
 const pwdSuccess = ref(false)
 const pwdError = ref('')
@@ -228,10 +332,12 @@ const pwdError = ref('')
 const tabs = [
   { id: 'profile', label: '个人信息', icon: '👤' },
   { id: 'preferences', label: '偏好设置', icon: '⚙️' },
+  { id: 'address', label: '收货地址', icon: '📬' },
   { id: 'security', label: '账户安全', icon: '🔒' }
 ]
 
 const profileForm = ref({
+  nickname: user.value?.nickname || '',
   firstname: user.value?.firstname || '',
   lastname: user.value?.lastname || '',
   email: user.value?.email || '',
@@ -257,9 +363,68 @@ const pwdForm = ref({
   confirmPassword: ''
 })
 
+// Address state
+const addresses = ref([])
+const showAddressForm = ref(false)
+const savingAddr = ref(false)
+const editingAddrId = ref(null)
+const addrForm = ref({ contactName: '', phone: '', addr1: '', addr2: '', city: '', state: '', zip: '', country: 'China', isDefaultBool: false })
+const resetAddrForm = () => {
+  addrForm.value = { contactName: '', phone: '', addr1: '', addr2: '', city: '', state: '', zip: '', country: 'China', isDefaultBool: false }
+  editingAddrId.value = null
+}
+const loadAddresses = async () => {
+  try { const res = await addressApi.getAll(); addresses.value = res.data?.data || [] } catch { addresses.value = [] }
+}
+const editAddress = (addr) => {
+  addrForm.value = { ...addr, isDefaultBool: addr.isDefault === 1 }
+  editingAddrId.value = addr.id
+  showAddressForm.value = true
+}
+const saveAddress = async () => {
+  savingAddr.value = true
+  try {
+    const payload = { ...addrForm.value, isDefault: addrForm.value.isDefaultBool ? 1 : 0 }
+    delete payload.isDefaultBool
+    if (editingAddrId.value) {
+      await addressApi.update(editingAddrId.value, payload)
+    } else {
+      await addressApi.add(payload)
+    }
+    showAddressForm.value = false; resetAddrForm(); await loadAddresses()
+  } catch (err) {
+    appStore.error(err.response?.data?.message || '保存地址失败')
+  } finally { savingAddr.value = false }
+}
+const deleteAddress = async (id) => {
+  if (!confirm('确认删除该地址？')) return
+  await addressApi.delete(id)
+  await loadAddresses()
+}
+
+onMounted(async () => {
+  try {
+    loadAddresses()
+    const res = await accountApi.getProfile()
+    if (res.data?.code === 200 && res.data?.data) {
+      const p = res.data.data
+      prefForm.value = {
+        langpref: p.langpref || 'chinese',
+        favcategory: p.favcategory || 'DOGS',
+        mylistopt: p.mylistopt === 0 ? false : true,
+        banneropt: p.banneropt === 0 ? false : true
+      }
+      authStore.updatePreferences(prefForm.value)
+    }
+  } catch {
+    // use defaults
+  }
+})
+
 const cancelEdit = () => {
   editingProfile.value = false
   profileForm.value = {
+    nickname: user.value?.nickname || '',
     firstname: user.value?.firstname || '',
     lastname: user.value?.lastname || '',
     email: user.value?.email || '',
@@ -293,6 +458,7 @@ const savePreferences = async () => {
   saving.value = true
   try {
     await accountApi.updateProfile(prefForm.value)
+    authStore.updatePreferences(prefForm.value)
     saveSuccess.value = true
     appStore.success('偏好设置已保存')
     setTimeout(() => (saveSuccess.value = false), 3000)
@@ -360,6 +526,13 @@ const changePassword = async () => {
   justify-content: center;
   margin: 0 auto 16px;
   box-shadow: 0 8px 24px rgba(255, 107, 53, 0.25);
+  overflow: hidden;
+}
+
+.sidebar-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .user-name { font-size: var(--font-size-base); font-weight: 700; color: var(--color-dark); margin-bottom: 4px; }
@@ -399,6 +572,39 @@ const changePassword = async () => {
 }
 
 .sidebar-nav-icon { font-size: 18px; }
+
+/* Avatar */
+.avatar-section {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.avatar-preview {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--color-primary-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-placeholder {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--color-primary);
+}
 
 /* Main Panel */
 .tab-panel {

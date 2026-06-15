@@ -12,7 +12,7 @@ public class UpdateProfileDTO {
 
     private String favcategory;
 
-    private Integer mylistopt;
+    private Boolean mylistopt;
 
-    private Integer banneropt;
+    private Boolean banneropt;
 }

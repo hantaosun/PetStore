@@ -22,17 +22,17 @@
       <LoadingSpinner v-if="loading" text="加载订单中..." />
 
       <EmptyState
-        v-else-if="!orders.length"
+        v-else-if="!filteredOrders.length"
         icon="📦"
-        title="暂无订单"
-        description="您还没有任何订单记录，快去购物吧！"
+        :title="activeStatus === 'all' ? '暂无订单' : '暂无该类订单'"
+        :description="activeStatus === 'all' ? '您还没有任何订单记录，快去购物吧！' : '当前状态下没有订单'"
         action-to="/"
         action-text="去选购"
       />
 
       <div v-else class="orders-list">
         <div
-          v-for="order in orders"
+          v-for="order in filteredOrders"
           :key="order.orderid"
           class="order-card card"
           @click="goToDetail(order.orderid)"
@@ -53,7 +53,7 @@
               :key="item.itemid"
               class="order-preview-item"
             >
-              <img :src="item.image || fallback" :alt="item.name" @error="e => e.target.src = fallback" />
+              <img :src="getImageUrl(item.image) || FALLBACK_IMAGE" :alt="item.name" @error="e => e.target.src = FALLBACK_IMAGE" />
             </div>
             <div v-if="(order.items || []).length > 3" class="more-items">
               +{{ order.items.length - 3 }}
@@ -87,14 +87,13 @@ import { useRouter } from 'vue-router'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { orderApi } from '@/api/order'
-import { formatDate, getOrderStatusLabel } from '@/utils/helpers'
+import { formatDate, getOrderStatusLabel, getImageUrl, FALLBACK_IMAGE } from '@/utils/helpers'
 
 const router = useRouter()
 const orders = ref([])
 const loading = ref(true)
 const activeStatus = ref('all')
 const isMockMode = ref(false)
-const fallback = 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=100'
 
 const statusTabs = [
   { value: 'all', label: '全部订单' },
@@ -104,6 +103,12 @@ const statusTabs = [
 ]
 
 const getStatusLabel = (status) => getOrderStatusLabel(status)
+
+const filteredOrders = computed(() => {
+  const active = orders.value.filter(o => o.status !== 'X')
+  if (activeStatus.value === 'all') return active
+  return active.filter(o => o.status === activeStatus.value)
+})
 
 const getStatusClass = (status) => {
   const map = { P: 'status-pending', S: 'status-shipping', C: 'status-done', A: 'status-pending' }
@@ -117,7 +122,8 @@ const goToDetail = (orderid) => {
 onMounted(async () => {
   try {
     const res = await orderApi.getOrders()
-    orders.value = res.data.content || res.data || []
+    const page = res.data.data || { content: [] }
+    orders.value = page.content || []
   } catch {
     // Mock empty state in dev
     isMockMode.value = true

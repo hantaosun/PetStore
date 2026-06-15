@@ -43,9 +43,9 @@ public class JwtAuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        String userId = jwtUtil.getUserIdFromToken(token);
-        UserContext.set(userId);
-        log.debug("用户 [{}] 认证通过", userId);
+        Integer accountId = jwtUtil.getAccountIdFromToken(token);
+        UserContext.set(accountId);
+        log.debug("用户 [{}] 认证通过", accountId);
         return true;
     }
 

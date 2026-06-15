@@ -1,7 +1,7 @@
 <template>
   <div class="category-page">
     <!-- Category Hero Banner -->
-    <div class="cat-hero" :style="{ backgroundImage: `url(${catMeta.hero})` }">
+    <div v-if="authStore.preferences.banneropt" class="cat-hero" :style="{ backgroundImage: `url(${bannerImage})` }">
       <div class="cat-hero-overlay"></div>
       <div class="container cat-hero-content">
         <Breadcrumb :items="[{ label: catMeta.label }]" />
@@ -12,7 +12,7 @@
             <p class="cat-hero-desc">{{ catMeta.desc }}</p>
           </div>
         </div>
-        <div class="cat-hero-badge">{{ products.length }} 个商品</div>
+        <div class="cat-hero-badge">{{ totalElements }} 个商品</div>
       </div>
     </div>
 
@@ -21,7 +21,7 @@
       <div class="toolbar">
         <div class="toolbar-left">
           <span class="result-count">
-            共 <strong>{{ products.length }}</strong> 件商品
+            共 <strong>{{ totalElements }}</strong> 件商品
           </span>
         </div>
         <div class="toolbar-right">
@@ -92,10 +92,10 @@
         >
           <div class="list-item-image">
             <img
-              :src="product.image"
+              :src="getImageForProduct(product)"
               :alt="product.name"
               loading="lazy"
-              @error="e => e.target.src = fallbackImage"
+              @error="e => e.target.src = FALLBACK_IMAGE"
             />
           </div>
           <div class="list-item-info">
@@ -111,6 +111,13 @@
           </div>
         </div>
       </div>
+
+      <Pagination
+        :current="page"
+        :total-pages="totalPages"
+        :total-elements="totalElements"
+        @change="onPageChange"
+      />
     </div>
   </div>
 </template>
@@ -122,26 +129,47 @@ import Breadcrumb from '@/components/common/Breadcrumb.vue'
 import ProductCard from '@/components/common/ProductCard.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import { mockApi } from '@/utils/mockData'
-import { CATEGORY_META, parseProductDesc } from '@/utils/helpers'
+import Pagination from '@/components/common/Pagination.vue'
+import { useAuthStore } from '@/stores/auth'
+import { categoryApi } from '@/api/category'
+import { productApi } from '@/api/product'
+import { CATEGORY_META, parseProductDesc, getImageForProduct, FALLBACK_IMAGE } from '@/utils/helpers'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 
 const products = ref([])
 const loading = ref(true)
 const viewMode = ref('grid')
 const sortBy = ref('default')
-const fallbackImage = 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=500&auto=format&fit=crop'
+const page = ref(0)
+const totalPages = ref(0)
+const totalElements = ref(0)
 
 const catid = computed(() => route.params.catid)
-const catMeta = computed(() => CATEGORY_META[catid.value] || {
-  label: catid.value,
-  emoji: '🐾',
-  color: '#FF6B35',
-  bgColor: '#FFF3EE',
-  desc: '',
-  hero: 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=1400'
+const categoryData = ref(null)
+
+const catMeta = computed(() => {
+  const meta = CATEGORY_META[catid.value] || {
+    label: catid.value,
+    emoji: '🐾',
+    color: '#FF6B35',
+    bgColor: '#FFF3EE',
+    desc: '',
+    hero: 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=1400'
+  }
+  return {
+    ...meta,
+    desc: categoryData.value?.descn ? parseProductDesc(categoryData.value.descn) : meta.desc
+  }
+})
+
+const bannerImage = computed(() => {
+  const html = categoryData.value?.bannername
+  if (!html) return catMeta.value.hero
+  const match = html.match(/src=["']([^"']+)["']/)
+  return match ? match[1] : catMeta.value.hero
 })
 
 const sortedProducts = computed(() => {
@@ -166,22 +194,38 @@ const getMinPriceNum = (p) => {
 
 const getMinPrice = (p) => getMinPriceNum(p).toFixed(2)
 
-const loadProducts = async () => {
+const loadProducts = async (p = 0) => {
   loading.value = true
+  page.value = p
   try {
-    const res = await mockApi.getProductsByCategory(catid.value)
-    products.value = res.data.content || []
+    const [prodRes, catRes] = await Promise.all([
+      productApi.getByCategory(catid.value, { page: p, size: 20 }),
+      categoryApi.getById(catid.value)
+    ])
+    const body = prodRes.data.data || { content: [] }
+    products.value = body.content || []
+    totalPages.value = body.totalPages || 0
+    totalElements.value = body.totalElements || 0
+
+    if (catRes.data?.code === 200 && catRes.data?.data) {
+      categoryData.value = catRes.data.data
+    }
   } finally {
     loading.value = false
   }
+}
+
+const onPageChange = (p) => {
+  loadProducts(p)
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 const goToProduct = (product) => {
   router.push({ name: 'product-detail', params: { productid: product.productid } })
 }
 
-watch(catid, loadProducts, { immediate: false })
-onMounted(loadProducts)
+watch(catid, () => loadProducts(0))
+onMounted(() => loadProducts(0))
 </script>
 
 <style scoped>

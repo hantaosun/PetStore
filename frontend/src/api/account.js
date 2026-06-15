@@ -3,7 +3,7 @@ import request from './index'
 export const accountApi = {
   /**
    * GET /api/account - get current user's account info
-   * @returns {{ userid, email, firstname, lastname, addr1, addr2, city, state, zip, country, phone }}
+   * @returns {{ id, username, email, firstname, lastname, addr1, addr2, city, state, zip, country, phone }}
    */
   getAccount() {
     return request.get('/account')
@@ -19,7 +19,7 @@ export const accountApi = {
 
   /**
    * GET /api/account/profile - get user profile preferences
-   * @returns {{ userid, langpref, favcategory, mylistopt, banneropt }}
+   * @returns {{ accountId, langpref, favcategory, mylistopt, banneropt }}
    */
   getProfile() {
     return request.get('/account/profile')

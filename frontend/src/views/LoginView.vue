@@ -6,7 +6,7 @@
         <div class="auth-left-content">
           <RouterLink to="/" class="auth-logo">
             <span class="logo-icon">🐾</span>
-            <span class="logo-name">JPetStore</span>
+            <span class="logo-name">Donkey's PetStore</span>
           </RouterLink>
           <h2 class="auth-left-title">欢迎回来！</h2>
           <p class="auth-left-desc">登录您的账户，继续探索我们的专业宠物商店</p>
@@ -36,21 +36,24 @@
       <!-- Right Panel -->
       <div class="auth-right">
         <div class="auth-form-wrap">
-          <h1 class="auth-title">登录账户</h1>
-          <p class="auth-subtitle">还没有账户？<RouterLink to="/register" class="auth-link">免费注册</RouterLink></p>
+          <!-- Login Form -->
+          <template v-if="!showForgot">
+            <h1 class="auth-title">登录账户</h1>
+            <p class="auth-subtitle">还没有账户？<RouterLink to="/register" class="auth-link">免费注册</RouterLink></p>
+            <p class="auth-subtitle"><a href="#" class="auth-link" @click.prevent="showForgot = true">忘记密码？</a></p>
 
-          <div v-if="errorMsg" class="alert alert-danger">
-            <span>⚠</span> {{ errorMsg }}
-          </div>
+            <div v-if="errorMsg" class="alert alert-danger">
+              <span>⚠</span> {{ errorMsg }}
+            </div>
 
-          <!-- Demo Account Hint -->
-          <div class="demo-hint">
-            <span class="demo-label">演示账户：</span>
-            <button class="demo-btn" @click="fillDemo('ACID')">ACID / ACID</button>
-            <button class="demo-btn" @click="fillDemo('j2ee')">j2ee / j2ee</button>
-          </div>
+            <!-- Demo Account Hint -->
+            <div class="demo-hint">
+              <span class="demo-label">演示账户：</span>
+              <button class="demo-btn" @click="fillDemo('ACID')">ACID / ACID</button>
+              <button class="demo-btn" @click="fillDemo('j2ee')">j2ee / j2ee</button>
+            </div>
 
-          <form @submit.prevent="handleLogin" class="auth-form">
+            <form @submit.prevent="handleLogin" class="auth-form">
             <div class="form-group">
               <label class="form-label">用户名</label>
               <div class="input-icon-wrap">
@@ -71,10 +74,7 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label">
-                密码
-                <a href="#" class="forgot-link">忘记密码？</a>
-              </label>
+              <label class="form-label">密码</label>
               <div class="input-icon-wrap">
                 <svg class="input-icon" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <rect x="3" y="11" width="18" height="11" rx="2" ry="2" stroke-width="2"/>
@@ -95,11 +95,6 @@
               <span v-if="errors.password" class="form-error">{{ errors.password }}</span>
             </div>
 
-            <label class="remember-label">
-              <input type="checkbox" v-model="rememberMe" />
-              <span>记住我</span>
-            </label>
-
             <button
               type="submit"
               class="btn btn-primary btn-block btn-lg"
@@ -109,22 +104,37 @@
               <span v-else>登录</span>
             </button>
           </form>
+          </template>
 
-          <div class="auth-divider">
-            <span>或通过以下方式登录</span>
+          <!-- Forgot Password -->
+          <div v-if="showForgot" class="forgot-form">
+            <h3 class="forgot-title">重置密码</h3>
+            <p class="auth-subtitle"><a href="#" class="auth-link" @click.prevent="showForgot = false">← 返回登录</a></p>
+            <div v-if="forgotMsg" class="alert alert-info">{{ forgotMsg }}</div>
+            <form @submit.prevent="handleReset" class="mt-3">
+              <div class="form-group">
+                <label class="form-label">用户名</label>
+                <input v-model="forgotUsername" class="form-control" placeholder="请输入用户名" :disabled="forgotCodeSent" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">注册邮箱</label>
+                <div class="input-row">
+                  <input v-model="forgotEmail" type="email" class="form-control" placeholder="请输入注册邮箱" :disabled="forgotCodeSent" />
+                  <button type="button" class="btn btn-outline btn-sm" :disabled="forgotLoading || forgotCodeSent" @click="handleForgot">{{ forgotCodeSent ? '已发送' : forgotLoading ? '发送中' : '获取验证码' }}</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">邮箱验证码</label>
+                <input v-model="forgotCode" class="form-control" placeholder="请输入 6 位验证码" maxlength="6" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">新密码</label>
+                <input v-model="newPassword" type="password" class="form-control" placeholder="请输入新密码" minlength="4" />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block btn-sm" :disabled="!forgotCode || !newPassword">重置密码</button>
+            </form>
           </div>
 
-          <div class="social-login">
-            <button class="social-login-btn">
-              <span>微信</span>
-            </button>
-            <button class="social-login-btn">
-              <span>QQ</span>
-            </button>
-            <button class="social-login-btn">
-              <span>微博</span>
-            </button>
-          </div>
         </div>
       </div>
     </div>
@@ -136,6 +146,7 @@ import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
+import { authApi } from '@/api/auth'
 
 const router = useRouter()
 const route = useRoute()
@@ -144,7 +155,6 @@ const appStore = useAppStore()
 
 const loading = ref(false)
 const showPassword = ref(false)
-const rememberMe = ref(false)
 const errorMsg = ref('')
 const errors = ref({})
 
@@ -163,6 +173,43 @@ const validate = () => {
   if (!form.value.username.trim()) errors.value.username = '请输入用户名'
   if (!form.value.password) errors.value.password = '请输入密码'
   return Object.keys(errors.value).length === 0
+}
+
+// Forgot password
+const showForgot = ref(false)
+const forgotUsername = ref('')
+const forgotEmail = ref('')
+const forgotMsg = ref('')
+const forgotCode = ref('')
+const forgotCodeSent = ref(false)
+const forgotLoading = ref(false)
+const newPassword = ref('')
+
+const handleForgot = async () => {
+  forgotLoading.value = true
+  forgotMsg.value = ''
+  try {
+    await authApi.forgotPassword({ username: forgotUsername.value, email: forgotEmail.value })
+    forgotCodeSent.value = true
+    forgotMsg.value = '验证码已发送至邮箱，请查收并填入表单'
+  } catch (err) {
+    forgotMsg.value = err.response?.data?.message || '请求失败'
+  } finally {
+    forgotLoading.value = false
+  }
+}
+
+const handleReset = async () => {
+  try {
+    await authApi.resetPassword({ code: forgotCode.value, newPassword: newPassword.value })
+    appStore.success('密码已重置，请登录')
+    showForgot.value = false
+    forgotCode.value = ''
+    newPassword.value = ''
+    forgotCodeSent.value = false
+  } catch (err) {
+    appStore.error(err.response?.data?.message || '重置失败')
+  }
 }
 
 const handleLogin = async () => {
@@ -375,79 +422,6 @@ const handleLogin = async () => {
   cursor: pointer;
   font-size: 16px;
   padding: 4px;
-}
-
-.forgot-link {
-  float: right;
-  color: var(--color-primary);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-}
-
-.remember-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-  margin-bottom: 20px;
-  cursor: pointer;
-  user-select: none;
-}
-
-.remember-label input[type=checkbox] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--color-primary);
-  cursor: pointer;
-}
-
-/* Divider */
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: 24px 0;
-}
-
-.auth-divider::before,
-.auth-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--color-border);
-}
-
-.auth-divider span {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-light);
-  white-space: nowrap;
-}
-
-/* Social Login */
-.social-login {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-
-.social-login-btn {
-  padding: 11px;
-  border: 1.5px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-card);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  text-align: center;
-}
-
-.social-login-btn:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-  background: var(--color-primary-bg);
 }
 
 @media (max-width: 768px) {

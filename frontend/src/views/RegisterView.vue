@@ -6,7 +6,7 @@
         <div class="auth-left-content">
           <RouterLink to="/" class="auth-logo">
             <span class="logo-icon">🐾</span>
-            <span class="logo-name">JPetStore</span>
+            <span class="logo-name">Donkey's PetStore</span>
           </RouterLink>
           <h2 class="auth-left-title">加入我们！</h2>
           <p class="auth-left-desc">创建账户，开启您的专业宠物购物体验</p>
@@ -60,13 +60,19 @@
           <p class="auth-subtitle">已有账户？<RouterLink to="/login" class="auth-link">立即登录</RouterLink></p>
 
           <div v-if="errorMsg" class="alert alert-danger mb-4">⚠ {{ errorMsg }}</div>
+          <div v-if="stepError" class="alert alert-danger mb-4">⚠ {{ stepError }}</div>
 
           <form @submit.prevent="handleNext">
             <!-- Step 1: Account -->
             <div v-if="currentStep === 0" class="fade-in">
               <div class="form-group">
+                <label class="form-label">用户昵称 *</label>
+                <input v-model="form.nickname" type="text" class="form-control" :class="{ 'is-invalid': errors.nickname }" placeholder="怎么称呼您？（将显示在页面上）" />
+                <span v-if="errors.nickname" class="form-error">{{ errors.nickname }}</span>
+              </div>
+              <div class="form-group">
                 <label class="form-label">用户名 *</label>
-                <input v-model="form.username" type="text" class="form-control" :class="{ 'is-invalid': errors.username }" placeholder="请设置用户名（3-25位）" />
+                <input v-model="form.username" type="text" class="form-control" :class="{ 'is-invalid': errors.username }" placeholder="请设置登录用户名（3-25位）" />
                 <span v-if="errors.username" class="form-error">{{ errors.username }}</span>
               </div>
               <div class="form-group">
@@ -86,28 +92,25 @@
               </div>
             </div>
 
-            <!-- Step 2: Personal Info -->
+            <!-- Step 2: Personal Info (optional) -->
             <div v-if="currentStep === 1" class="fade-in">
               <div class="grid-2">
                 <div class="form-group">
-                  <label class="form-label">名字 *</label>
-                  <input v-model="form.firstname" type="text" class="form-control" :class="{ 'is-invalid': errors.firstname }" placeholder="名" />
-                  <span v-if="errors.firstname" class="form-error">{{ errors.firstname }}</span>
+                  <label class="form-label">名字</label>
+                  <input v-model="form.firstname" type="text" class="form-control" placeholder="名（可选）" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label">姓氏 *</label>
-                  <input v-model="form.lastname" type="text" class="form-control" placeholder="姓" />
+                  <label class="form-label">姓氏</label>
+                  <input v-model="form.lastname" type="text" class="form-control" placeholder="姓（可选）" />
                 </div>
               </div>
               <div class="form-group">
-                <label class="form-label">手机号 *</label>
-                <input v-model="form.phone" type="tel" class="form-control" :class="{ 'is-invalid': errors.phone }" placeholder="请输入手机号" />
-                <span v-if="errors.phone" class="form-error">{{ errors.phone }}</span>
+                <label class="form-label">手机号</label>
+                <input v-model="form.phone" type="tel" class="form-control" placeholder="手机号（可选）" />
               </div>
               <div class="form-group">
-                <label class="form-label">详细地址 *</label>
-                <input v-model="form.addr1" type="text" class="form-control" :class="{ 'is-invalid': errors.addr1 }" placeholder="街道地址" />
-                <span v-if="errors.addr1" class="form-error">{{ errors.addr1 }}</span>
+                <label class="form-label">详细地址</label>
+                <input v-model="form.addr1" type="text" class="form-control" placeholder="街道地址（可选）" />
               </div>
               <div class="form-group">
                 <label class="form-label">地址补充</label>
@@ -115,26 +118,17 @@
               </div>
               <div class="grid-3">
                 <div class="form-group">
-                  <label class="form-label">城市 *</label>
-                  <input v-model="form.city" type="text" class="form-control" placeholder="城市" />
+                  <label class="form-label">城市</label>
+                  <input v-model="form.city" type="text" class="form-control" placeholder="城市（可选）" />
                 </div>
                 <div class="form-group">
                   <label class="form-label">省份</label>
-                  <input v-model="form.state" type="text" class="form-control" placeholder="省" />
+                  <input v-model="form.state" type="text" class="form-control" placeholder="省（可选）" />
                 </div>
                 <div class="form-group">
                   <label class="form-label">邮编</label>
-                  <input v-model="form.zip" type="text" class="form-control" placeholder="邮编" />
+                  <input v-model="form.zip" type="text" class="form-control" placeholder="邮编（可选）" />
                 </div>
-              </div>
-              <div class="form-group">
-                <label class="form-label">国家</label>
-                <select v-model="form.country" class="form-control">
-                  <option value="China">中国</option>
-                  <option value="USA">美国</option>
-                  <option value="UK">英国</option>
-                  <option value="Other">其他</option>
-                </select>
               </div>
             </div>
 
@@ -191,7 +185,7 @@
                 v-if="currentStep > 0"
                 type="button"
                 class="btn btn-ghost"
-                @click="currentStep--"
+                @click="currentStep--; stepError = ''; errorMsg = ''"
               >← 上一步</button>
               <div class="flex-1"></div>
               <button
@@ -199,6 +193,13 @@
                 type="submit"
                 class="btn btn-primary"
               >下一步 →</button>
+              <button
+                v-if="currentStep > 0 && currentStep < regSteps.length - 1"
+                type="button"
+                class="btn btn-ghost btn-sm"
+                @click="skipStep()"
+                style="margin-top:8px;width:100%"
+              >跳过，直接完成注册 →</button>
               <button
                 v-if="currentStep === regSteps.length - 1"
                 type="submit"
@@ -229,6 +230,7 @@ const appStore = useAppStore()
 const loading = ref(false)
 const currentStep = ref(0)
 const errorMsg = ref('')
+const stepError = ref('')
 const errors = ref({})
 const regSteps = ['账户信息', '个人信息', '偏好设置']
 
@@ -241,6 +243,7 @@ const petImages = [
 ]
 
 const form = ref({
+  nickname: '',
   username: '',
   password: '',
   confirmPassword: '',
@@ -262,24 +265,19 @@ const form = ref({
 
 const validateStep0 = () => {
   errors.value = {}
+  stepError.value = ''
+  if (!form.value.nickname || !form.value.nickname.trim()) errors.value.nickname = '请输入昵称'
   if (!form.value.username || form.value.username.length < 3) errors.value.username = '用户名至少3位'
   if (!form.value.password || form.value.password.length < 6) errors.value.password = '密码至少6位'
   if (form.value.password !== form.value.confirmPassword) errors.value.confirmPassword = '两次密码不一致'
   if (!form.value.email || !/\S+@\S+\.\S+/.test(form.value.email)) errors.value.email = '请输入有效的邮箱'
-  return Object.keys(errors.value).length === 0
-}
-
-const validateStep1 = () => {
-  errors.value = {}
-  if (!form.value.firstname) errors.value.firstname = '请输入名字'
-  if (!form.value.phone) errors.value.phone = '请输入手机号'
-  if (!form.value.addr1) errors.value.addr1 = '请输入地址'
-  return Object.keys(errors.value).length === 0
+  const valid = Object.keys(errors.value).length === 0
+  if (!valid) stepError.value = '请完善当前页面的信息'
+  return valid
 }
 
 const handleNext = async () => {
   if (currentStep.value === 0 && !validateStep0()) return
-  if (currentStep.value === 1 && !validateStep1()) return
 
   if (currentStep.value < regSteps.length - 1) {
     currentStep.value++
@@ -291,13 +289,19 @@ const handleNext = async () => {
   errorMsg.value = ''
   try {
     await authStore.register(form.value)
-    appStore.success('注册成功！欢迎加入 JPetStore')
+    appStore.success("注册成功！欢迎加入 Donkey's PetStore")
     router.push({ name: 'home' })
   } catch (err) {
     errorMsg.value = err.response?.data?.message || '注册失败，该用户名可能已存在'
     currentStep.value = 0
   } finally {
     loading.value = false
+  }
+}
+
+const skipStep = () => {
+  if (currentStep.value < regSteps.length - 1) {
+    currentStep.value++
   }
 }
 </script>

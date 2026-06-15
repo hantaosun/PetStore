@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.petstore.mapper.ItemMapper">
+
+    <resultMap id="BaseResultMap" type="com.petstore.entity.Item">
+        <id property="itemid" column="itemid"/>
+        <result property="productid" column="productid"/>
+        <result property="listprice" column="listprice"/>
+        <result property="unitcost" column="unitcost"/>
+        <result property="supplier" column="supplier"/>
+        <result property="status" column="status"/>
+        <result property="attr1" column="attr1"/>
+        <result property="attr2" column="attr2"/>
+        <result property="attr3" column="attr3"/>
+        <result property="attr4" column="attr4"/>
+        <result property="attr5" column="attr5"/>
+    </resultMap>
+
+    <resultMap id="ItemWithInventoryMap" type="com.petstore.entity.Item" extends="BaseResultMap">
+        <result property="inventory" column="inventory_qty"/>
+    </resultMap>
+
+    <select id="findByProductIdWithInventory" resultMap="ItemWithInventoryMap">
+        SELECT i.*, inv.qty AS inventory_qty
+        FROM item i
+        LEFT JOIN inventory inv ON i.itemid = inv.itemid
+        WHERE i.productid = #{productid} AND i.status = 'P'
+    </select>
+
+    <select id="findBySupplier" resultMap="BaseResultMap">
+        SELECT * FROM item WHERE supplier = #{supplier}
+    </select>
+
+</mapper>

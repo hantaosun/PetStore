@@ -63,6 +63,12 @@ const routes = [
     meta: { title: '订单详情', requiresAuth: true }
   },
   {
+    path: '/wishlist',
+    component: () => import('@/views/WishlistView.vue'),
+    name: 'wishlist',
+    meta: { title: '我的心愿单', requiresAuth: true }
+  },
+  {
     path: '/account',
     component: () => import('@/views/AccountView.vue'),
     name: 'account',
@@ -79,6 +85,12 @@ const routes = [
     component: () => import('@/views/RegisterView.vue'),
     name: 'register',
     meta: { title: '注册', guestOnly: true }
+  },
+  {
+    path: '/info/:slug',
+    component: () => import('@/views/InfoPage.vue'),
+    name: 'info',
+    meta: { title: '信息' }
   },
   {
     path: '/:pathMatch(.*)*',
@@ -98,17 +110,19 @@ const router = createRouter({
   }
 })
 
-// Navigation Guards
+// 全局前置导航守卫
 router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
 
-  // Set page title
+  // 动态设置页面标题
   document.title = to.meta.title
-    ? `${to.meta.title} - JPetStore`
-    : 'JPetStore - 专业宠物商店'
+    ? `${to.meta.title} - Donkey's PetStore`
+    : "Donkey's PetStore - 专业宠物商店"
 
+  // requiresAuth：需要登录的页面（如结算、订单），未登录 → 跳转 /login（携带 redirect 参数用于登录后返回）
   if (to.meta.requiresAuth && !authStore.isLoggedIn) {
     next({ name: 'login', query: { redirect: to.fullPath } })
+  // guestOnly：仅游客可访问的页面（登录页、注册页），已登录 → 重定向首页
   } else if (to.meta.guestOnly && authStore.isLoggedIn) {
     next({ name: 'home' })
   } else {

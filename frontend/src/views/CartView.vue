@@ -49,9 +49,9 @@
               </div>
               <div class="item-image" @click="goToProduct(item.productid)">
                 <img
-                  :src="item.image || fallback"
+                  :src="getImageUrl(item.image) || FALLBACK_IMAGE"
                   :alt="item.name"
-                  @error="e => e.target.src = fallback"
+                  @error="e => e.target.src = FALLBACK_IMAGE"
                 />
               </div>
               <div class="item-info">
@@ -114,9 +114,12 @@
             <h3 class="summary-title">订单摘要</h3>
 
             <div class="summary-rows">
-              <div class="summary-row" v-for="item in cartStore.items" :key="item.itemid">
+              <div class="summary-row" v-for="item in selectedItems" :key="item.itemid">
                 <span class="summary-item-name">{{ item.name }}</span>
                 <span>× {{ item.quantity }}</span>
+              </div>
+              <div v-if="selected.length === 0" class="text-center text-muted" style="font-size:13px;padding:8px 0;">
+                请选择要结算的商品
               </div>
             </div>
 
@@ -124,26 +127,28 @@
 
             <div class="summary-total-row">
               <span>商品总价</span>
-              <span class="summary-price">¥{{ cartStore.totalPrice.toFixed(2) }}</span>
+              <span class="summary-price">¥{{ selectedTotalPrice.toFixed(2) }}</span>
             </div>
             <div class="summary-total-row">
               <span>运费</span>
-              <span class="text-primary font-semibold">免费</span>
+              <span v-if="selectedTotalPrice >= freeShippingThreshold" class="text-success font-semibold">免运费</span>
+              <span v-else class="text-muted">¥10.00 <small>(满¥{{ freeShippingThreshold }}免运费)</small></span>
             </div>
 
             <hr class="divider" />
 
             <div class="summary-final">
               <span>合计</span>
-              <span class="final-price">¥{{ cartStore.totalPrice.toFixed(2) }}</span>
+              <span class="final-price">¥{{ selectedTotalPrice.toFixed(2) }}</span>
             </div>
 
-            <RouterLink
-              to="/checkout"
+            <button
               class="btn btn-primary btn-block btn-lg mt-4"
+              :disabled="selected.length === 0"
+              @click="goToCheckout"
             >
               去结算 →
-            </RouterLink>
+            </button>
 
             <div class="summary-notes">
               <div class="note-item">✅ 品质保证</div>
@@ -162,12 +167,36 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { useCartStore } from '@/stores/cart'
+import { getImageUrl, FALLBACK_IMAGE } from '@/utils/helpers'
+import request from '@/api'
 
 const router = useRouter()
 const cartStore = useCartStore()
-const fallback = 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=200'
+const freeShippingThreshold = ref(99)
 
-const selected = ref([])
+const loadConfig = async () => {
+  try {
+    const res = await request.get('/config/public')
+    freeShippingThreshold.value = Number(res.data?.data?.freeShippingThreshold) || 99
+  } catch { /* use default */ }
+}
+loadConfig()
+
+// 已选中的商品ID（与 store 同步，自动过滤已删除的商品）
+const selected = computed({
+  get: () => cartStore.selectedItemIds.filter(id =>
+    cartStore.items.some(i => i.itemid === id)
+  ),
+  set: (val) => cartStore.setSelectedItemIds(val)
+})
+
+const selectedItems = computed(() =>
+  cartStore.items.filter(i => selected.value.includes(i.itemid))
+)
+
+const selectedTotalPrice = computed(() =>
+  selectedItems.value.reduce((sum, i) => sum + Number(i.listprice) * i.quantity, 0)
+)
 
 const allSelected = computed(() =>
   selected.value.length === cartStore.items.length && cartStore.items.length > 0
@@ -175,19 +204,23 @@ const allSelected = computed(() =>
 
 const toggleAll = () => {
   if (allSelected.value) {
-    selected.value = []
+    cartStore.setSelectedItemIds([])
   } else {
-    selected.value = cartStore.items.map(i => i.itemid)
+    cartStore.selectAll()
   }
 }
 
 const removeSelected = () => {
   selected.value.forEach(id => cartStore.removeItem(id))
-  selected.value = []
+  cartStore.setSelectedItemIds([])
 }
 
 const goToProduct = (productid) => {
   router.push({ name: 'product-detail', params: { productid } })
+}
+
+const goToCheckout = () => {
+  router.push('/checkout')
 }
 </script>
 

@@ -5,7 +5,8 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.petstore.entity.Product;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
+
+import java.util.List;
 
 /**
  * 商品 Mapper
@@ -14,9 +15,14 @@ import org.apache.ibatis.annotations.Select;
 public interface ProductMapper extends BaseMapper<Product> {
 
     /**
-     * 全文搜索商品（按名称或描述）
+     * 全文搜索商品（按名称或描述），支持分类过滤
      */
-    @Select("SELECT * FROM product WHERE name LIKE CONCAT('%', #{keyword}, '%') " +
-            "OR descn LIKE CONCAT('%', #{keyword}, '%')")
-    IPage<Product> searchByKeyword(IPage<Product> page, @Param("keyword") String keyword);
+    IPage<Product> searchByKeywordAndCategory(IPage<Product> page,
+            @Param("keyword") String keyword,
+            @Param("category") String category);
+
+    /**
+     * 根据分类ID查询商品列表（分页）
+     */
+    IPage<Product> findByCategory(IPage<Product> page, @Param("category") String category);
 }

@@ -39,7 +39,7 @@
       <!-- Result count -->
       <div class="result-bar" v-if="!loading">
         <span class="result-count">
-          找到 <strong>{{ filteredProducts.length }}</strong> 件商品
+          找到 <strong>{{ totalElements }}</strong> 件商品
         </span>
         <div class="sort-select-wrap">
           <select v-model="sortBy" class="form-control" style="width: auto; padding: 8px 12px; font-size: 14px">
@@ -53,7 +53,7 @@
       <LoadingSpinner v-if="loading" text="搜索中..." />
 
       <EmptyState
-        v-else-if="!filteredProducts.length"
+        v-else-if="!allProducts.length"
         icon="🔍"
         title="没有找到相关商品"
         :description="`未找到与 '${keyword}' 相关的商品，请尝试其他关键词`"
@@ -68,6 +68,13 @@
           :product="product"
         />
       </div>
+
+      <Pagination
+        :current="page"
+        :total-pages="totalPages"
+        :total-elements="totalElements"
+        @change="onPageChange"
+      />
     </div>
   </div>
 </template>
@@ -78,7 +85,8 @@ import { useRoute, useRouter } from 'vue-router'
 import ProductCard from '@/components/common/ProductCard.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import { mockApi } from '@/utils/mockData'
+import Pagination from '@/components/common/Pagination.vue'
+import { productApi } from '@/api/product'
 import { CATEGORY_META } from '@/utils/helpers'
 
 const route = useRoute()
@@ -89,19 +97,14 @@ const loading = ref(false)
 const searchInput = ref('')
 const activeCategory = ref('')
 const sortBy = ref('default')
+const page = ref(0)
+const totalPages = ref(0)
+const totalElements = ref(0)
 
 const keyword = computed(() => route.query.keyword || '')
 
-const filteredProducts = computed(() => {
-  let list = allProducts.value
-  if (activeCategory.value) {
-    list = list.filter(p => p.category === activeCategory.value)
-  }
-  return list
-})
-
 const sortedProducts = computed(() => {
-  const list = [...filteredProducts.value]
+  const list = [...allProducts.value]
   switch (sortBy.value) {
     case 'price-asc':
       return list.sort((a, b) => getMinPrice(a) - getMinPrice(b))
@@ -123,24 +126,36 @@ const doSearch = async () => {
   }
 }
 
-const loadResults = async () => {
+const loadResults = async (p = 0) => {
   loading.value = true
+  page.value = p
   try {
+    const params = { page: p, size: 20 }
     if (keyword.value) {
       searchInput.value = keyword.value
-      const res = await mockApi.searchProducts(keyword.value)
-      allProducts.value = res.data.content || []
-    } else {
-      const res = await mockApi.getAllProducts()
-      allProducts.value = res.data.content || []
+      params.keyword = keyword.value
     }
+    if (activeCategory.value) {
+      params.category = activeCategory.value
+    }
+    const res = await productApi.getList(params)
+    const body = res.data.data || { content: [] }
+    allProducts.value = body.content || []
+    totalPages.value = body.totalPages || 0
+    totalElements.value = body.totalElements || 0
   } finally {
     loading.value = false
   }
 }
 
-watch(() => route.query.keyword, loadResults)
-onMounted(loadResults)
+const onPageChange = (p) => {
+  loadResults(p)
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+watch(() => route.query.keyword, () => { activeCategory.value = ''; loadResults(0) })
+watch(activeCategory, () => loadResults(0))
+onMounted(() => loadResults(0))
 </script>
 
 <style scoped>

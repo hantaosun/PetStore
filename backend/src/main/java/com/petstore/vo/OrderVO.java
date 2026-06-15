@@ -16,7 +16,7 @@ import java.util.List;
 public class OrderVO {
 
     private Integer orderid;
-    private String userid;
+    private Integer accountId;
     private LocalDate orderdate;
 
     // 收货信息
@@ -51,7 +51,7 @@ public class OrderVO {
     private String status;
 
     /** 订单明细列表 */
-    private List<LineItem> items;
+    private List<?> items;
 
     /** 订单状态历史 */
     private List<OrderStatus> statusHistory;
@@ -62,7 +62,7 @@ public class OrderVO {
     public static OrderVO from(Orders order) {
         OrderVO vo = new OrderVO();
         vo.setOrderid(order.getOrderid());
-        vo.setUserid(order.getUserid());
+        vo.setAccountId(order.getAccountId());
         vo.setOrderdate(order.getOrderdate());
         vo.setShipaddr1(order.getShipaddr1());
         vo.setShipaddr2(order.getShipaddr2());
@@ -82,7 +82,7 @@ public class OrderVO {
         vo.setBilltolastname(order.getBilltolastname());
         vo.setCourier(order.getCourier());
         vo.setTotalprice(order.getTotalprice());
-        // 脱敏处理：只显示卡号后4位
+        // 脱敏处理：防止敏感信息泄露，只显示卡号后4位
         String card = order.getCreditcard();
         vo.setCreditcard(card != null && card.length() >= 4 ?
                 "****" + card.substring(card.length() - 4) : "****");

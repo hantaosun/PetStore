@@ -8,6 +8,7 @@ import lombok.Data;
  * 序列号生成器实体
  * 对应数据库表：sequence
  * 用于生成订单ID等自增序列
+ * 目前只用于order
  */
 @Data
 @TableName("sequence")

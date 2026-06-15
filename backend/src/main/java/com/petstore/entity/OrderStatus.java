@@ -10,6 +10,9 @@ import java.time.LocalDate;
  * 订单状态实体
  * 对应数据库表：orderstatus
  * 复合主键：(orderid, linenum)
+ * 由于 MyBatis-Plus 原生不支持复合主键，所有数据库操作均通过自定义 SQL 方法完成，
+ * 不应调用 BaseMapper 的 selectById/updateById/deleteById 等单主键方法。
+ * 保留 @TableId 仅用于框架启动时识别主键字段，避免警告。
  */
 @Data
 @TableName("orderstatus")

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.petstore.mapper.ProfileMapper">
+
+    <resultMap id="BaseResultMap" type="com.petstore.entity.Profile">
+        <id property="accountId" column="account_id"/>
+        <result property="langpref" column="langpref"/>
+        <result property="favcategory" column="favcategory"/>
+        <result property="mylistopt" column="mylistopt"/>
+        <result property="banneropt" column="banneropt"/>
+    </resultMap>
+
+    <select id="findByFavCategory" resultMap="BaseResultMap">
+        SELECT * FROM profile WHERE favcategory = #{favcategory}
+    </select>
+
+    <select id="findByLangpref" resultMap="BaseResultMap">
+        SELECT * FROM profile WHERE langpref = #{langpref}
+    </select>
+
+    <select id="searchProfiles" resultMap="BaseResultMap">
+        SELECT * FROM profile
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND favcategory LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+        </where>
+        ORDER BY account_id
+    </select>
+
+</mapper>

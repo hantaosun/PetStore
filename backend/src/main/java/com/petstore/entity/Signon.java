@@ -12,10 +12,10 @@ import lombok.Data;
 @TableName("signon")
 public class Signon {
 
-    /** 用户名 */
+    /** 关联 account.id */
     @TableId
-    private String username;
+    private Integer accountId;
 
-    /** 密码（明文存储，生产环境应加密） */
+    /** 密码（BCrypt加密） */
     private String password;
 }

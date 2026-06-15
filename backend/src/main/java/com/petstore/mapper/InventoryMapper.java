@@ -4,7 +4,8 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.petstore.entity.Inventory;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Update;
+
+import java.util.List;
 
 /**
  * 库存 Mapper
@@ -17,15 +18,17 @@ public interface InventoryMapper extends BaseMapper<Inventory> {
      *
      * @param itemid   规格ID
      * @param quantity 减少数量
-     * @return 影响行数
+     * @return 影响行数（0表示库存不足）
      */
-    @Update("UPDATE inventory SET qty = qty - #{quantity} " +
-            "WHERE itemid = #{itemid} AND qty >= #{quantity}")
     int decreaseInventory(@Param("itemid") String itemid, @Param("quantity") int quantity);
 
     /**
      * 增加库存（退货时调用）
      */
-    @Update("UPDATE inventory SET qty = qty + #{quantity} WHERE itemid = #{itemid}")
     int increaseInventory(@Param("itemid") String itemid, @Param("quantity") int quantity);
+
+    /**
+     * 查询库存低于阈值的商品
+     */
+    List<Inventory> findLowStock(@Param("threshold") int threshold);
 }

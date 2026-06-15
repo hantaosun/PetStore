@@ -27,8 +27,8 @@ public class OrderController {
      */
     @PostMapping
     public Result<OrderVO> createOrder(@Valid @RequestBody OrderCreateDTO dto) {
-        String userId = UserContext.get();
-        OrderVO vo = orderService.createOrder(userId, dto);
+        Integer accountId = UserContext.get();
+        OrderVO vo = orderService.createOrder(accountId, dto);
         return Result.success("订单创建成功", vo);
     }
 
@@ -40,8 +40,8 @@ public class OrderController {
     public Result<PageResult<OrderVO>> getOrders(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        String userId = UserContext.get();
-        return Result.success(orderService.getOrders(userId, page, size));
+        Integer accountId = UserContext.get();
+        return Result.success(orderService.getOrders(accountId, page, size));
     }
 
     /**
@@ -50,7 +50,31 @@ public class OrderController {
      */
     @GetMapping("/{orderid}")
     public Result<OrderVO> getOrderById(@PathVariable int orderid) {
-        String userId = UserContext.get();
-        return Result.success(orderService.getOrderById(userId, orderid));
+        Integer accountId = UserContext.get();
+        return Result.success(orderService.getOrderById(accountId, orderid));
+    }
+
+    /**
+     * 取消订单（用户取消自己的P状态订单）
+     * PUT /api/orders/{orderid}/cancel
+     */
+    @PutMapping("/{orderid}/cancel")
+    public Result<Void> cancelOrder(@PathVariable int orderid) {
+        Integer accountId = UserContext.get();
+        orderService.cancelOrder(accountId, orderid);
+        return Result.success("订单已取消", null);
+    }
+
+    /**
+     * 更新订单状态（管理员功能）
+     * PUT /api/orders/{orderid}/status
+     *
+     * @param status 新状态（P=待处理, S=已发货, C=已完成）
+     */
+    @PutMapping("/{orderid}/status")
+    public Result<OrderVO> updateOrderStatus(
+            @PathVariable int orderid,
+            @RequestParam String status) {
+        return Result.success(orderService.updateOrderStatus(orderid, status));
     }
 }

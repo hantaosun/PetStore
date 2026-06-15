@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.petstore.mapper.CategoryMapper">
+
+    <resultMap id="BaseResultMap" type="com.petstore.entity.Category">
+        <id property="catid" column="catid"/>
+        <result property="name" column="name"/>
+        <result property="descn" column="descn"/>
+    </resultMap>
+
+    <select id="findByName" resultMap="BaseResultMap">
+        SELECT * FROM category WHERE name = #{name} LIMIT 1
+    </select>
+
+    <select id="searchCategories" resultMap="BaseResultMap">
+        SELECT * FROM category
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (catid LIKE CONCAT('%', #{keyword}, '%')
+                OR name LIKE CONCAT('%', #{keyword}, '%')
+                OR descn LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY catid
+    </select>
+
+</mapper>

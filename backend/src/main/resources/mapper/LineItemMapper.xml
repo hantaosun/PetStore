@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.petstore.mapper.LineItemMapper">
+
+    <resultMap id="BaseResultMap" type="com.petstore.entity.LineItem">
+        <id property="orderid" column="orderid"/>
+        <id property="linenum" column="linenum"/>
+        <result property="itemid" column="itemid"/>
+        <result property="quantity" column="quantity"/>
+        <result property="unitprice" column="unitprice"/>
+    </resultMap>
+
+    <select id="findByOrderid" resultMap="BaseResultMap">
+        SELECT * FROM lineitem
+        WHERE orderid = #{orderid}
+        ORDER BY linenum
+    </select>
+
+    <select id="findOrderItemsByOrderid" resultType="com.petstore.vo.OrderItemVO">
+        SELECT
+            l.orderid,
+            l.linenum,
+            l.itemid,
+            l.quantity,
+            l.unitprice,
+            i.productid,
+            i.attr1,
+            CONCAT(p.name, IF(i.attr1 IS NOT NULL, CONCAT(' - ', i.attr1), '')) AS name,
+            p.descn
+        FROM lineitem l
+        JOIN item i ON l.itemid = i.itemid
+        JOIN product p ON i.productid = p.productid
+        WHERE l.orderid = #{orderid}
+        ORDER BY l.linenum
+    </select>
+
+    <insert id="insertLineItem">
+        INSERT INTO lineitem (orderid, linenum, itemid, quantity, unitprice)
+        VALUES (#{orderid}, #{linenum}, #{itemid}, #{quantity}, #{unitprice})
+    </insert>
+
+</mapper>

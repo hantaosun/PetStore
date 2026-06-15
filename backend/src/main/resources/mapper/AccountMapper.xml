@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.petstore.mapper.AccountMapper">
+
+    <resultMap id="BaseResultMap" type="com.petstore.entity.Account">
+        <id property="id" column="id"/>
+        <result property="username" column="username"/>
+        <result property="email" column="email"/>
+        <result property="firstname" column="firstname"/>
+        <result property="lastname" column="lastname"/>
+        <result property="status" column="status"/>
+        <result property="addr1" column="addr1"/>
+        <result property="addr2" column="addr2"/>
+        <result property="city" column="city"/>
+        <result property="state" column="state"/>
+        <result property="zip" column="zip"/>
+        <result property="country" column="country"/>
+        <result property="phone" column="phone"/>
+    </resultMap>
+
+    <select id="findByEmail" resultMap="BaseResultMap">
+        SELECT * FROM account WHERE email = #{email} LIMIT 1
+    </select>
+
+    <select id="searchAccounts" resultMap="BaseResultMap">
+        SELECT * FROM account
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (firstname LIKE CONCAT('%', #{keyword}, '%')
+                OR lastname LIKE CONCAT('%', #{keyword}, '%')
+                OR email LIKE CONCAT('%', #{keyword}, '%')
+                OR username LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY id
+    </select>
+
+</mapper>

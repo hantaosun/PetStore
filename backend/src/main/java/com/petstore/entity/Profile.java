@@ -12,9 +12,9 @@ import lombok.Data;
 @TableName("profile")
 public class Profile {
 
-    /** 用户ID */
+    /** 关联 account.id */
     @TableId
-    private String userid;
+    private Integer accountId;
 
     /** 语言偏好（english/chinese/japanese） */
     private String langpref;
